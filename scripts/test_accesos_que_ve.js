@@ -26,6 +26,7 @@ let rows = [
 ];
 const cat = [{ id: 'cs', nombre: 'Capital Sur', desarrollador: 'TYA' }, { id: 'gv', nombre: 'GRANVALLE', desarrollador: 'TYA' }, { id: 'ku', nombre: 'Kulkana', desarrollador: 'TYA' }, { id: 'ps', nombre: 'Punto Sur', desarrollador: 'TYA' }, { id: 'al', nombre: 'Alva', desarrollador: 'TYA' }];
 let rcVis = [{ desarrollo: 'Granvalle', seccion: 's-inv', desarrollador: true }, { desarrollo: 'Kulkana', seccion: 's-result', desarrollador: true }];
+let devMin = { _todos: 'visita' };
 const q = (data) => { const p = Promise.resolve({ data, error: null }); const o = new Proxy(p, { get: (t, k) => (k === 'then' || k === 'catch' || k === 'finally') ? t[k].bind(t) : () => o }); return o; };
 window.sb = {
   auth: { getUser: async () => ({ data: { user: { email: 'sergio@grupoguia.mx' } } }), getSession: async () => ({ data: { session: { access_token: 'x' } } }) },
@@ -36,6 +37,8 @@ window.sb = {
   rpc: async (n, a) => {
     log.push({ rpc: n, a });
     if (n === 'landing_es_admin') return { data: true, error: null };
+    if (n === 'app_config_get') return { data: devMin, error: null };
+    if (n === 'dev_etapa_minima_set') { const k = a.p_desarrollo || '_todos'; devMin = { ...devMin }; if (a.p_etapa) devMin[k] = a.p_etapa; else delete devMin[k]; return { data: devMin, error: null }; }
     if (n === 'landing_desarrolladores_admin') return { data: rows, error: null };
     if (n === 'landing_desarrollos_cat') return { data: cat, error: null };
     if (n === 'landing_invitaciones_admin') return { data: [], error: null };
@@ -74,6 +77,17 @@ const toasts = [];
   clic(t('Kulkana', 'capdo')); await espera(120);
   const u3 = log.filter((x) => x.upsert === 'rc_secciones_vis').pop();
   ok(u3.filas.length === 2 && u3.filas.every((f) => f.desarrollador === false) && u3.filas.map((f) => f.seccion).sort().join() === 'rc-capdo,s-motor', 'Apagar Plan CAP-DO apaga sus 2 bloques (rc-capdo y s-motor)');
+  // 🚦 Prospectos desde
+  const sel = (d) => $(`[data-acc-min="${d}"]`);
+  ok(sel('Kulkana') && sel('Kulkana').value === 'visita', 'Prospectos desde: Kulkana usa "Visita" (valor para todos)');
+  const cambia = (el, v) => { const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set; setter.call(el, v); el.dispatchEvent(new window.Event('change', { bubbles: true })); };
+  cambia(sel('Kulkana'), 'cita'); await espera(120);
+  const m1 = log.filter((x) => x.rpc === 'dev_etapa_minima_set').pop();
+  ok(m1 && m1.a.p_desarrollo === 'kulkana' && m1.a.p_etapa === 'cita', 'Cambiar Kulkana a "Cita" guarda la excepción del desarrollo');
+  ok(sel('Kulkana').value === 'cita' && sel('Capital Sur').value === 'visita', 'Solo Kulkana cambia; los demás siguen en Visita');
+  cambia($('[data-acc-min-todos]'), 'interesado'); await espera(120);
+  const m2 = log.filter((x) => x.rpc === 'dev_etapa_minima_set').pop();
+  ok(m2 && m2.a.p_desarrollo === null && m2.a.p_etapa === 'interesado' && sel('Capital Sur').value === 'interesado' && sel('Kulkana').value === 'cita', 'El valor "para todos" cambia a los que no tienen excepción');
   // ✏️ Desarrollos de Lalo: agregar Alva, quitar Kulkana, volver a dar Punto Sur
   const ed = $('[data-acc-editar-des="lvega@tya.com.mx"]'); ok(!!ed, 'Hay botón "✏️ Desarrollos" por persona'); clic(ed); await espera();
   ok(!!$('[data-acc-guardar-des]'), 'Se abre el editor de desarrollos (sin botones de contraseña ni liga)');

@@ -5288,6 +5288,7 @@ function accUsoDe(evs){ const ahora=Date.now(), L=evs||[], d30=L.filter(e=>ahora
   return { entradas, dias, sem, ult, ultVio, total:L.length }; }
 // 👁 Qué ve el desarrollador: lo decide INTELLIGENCE por desarrollo (Reporte Comercial · "Desarrollador · Sí/No").
 // Mismo mapa que supabase/dev_visibilidad_manda_intelligence_2026-11-21.sql (intel_dev_bloques).
+const ACC_ETAPAS=[["contactado","Contactado"],["cita","Cita"],["visita","Visita"],["interesado","Interesado"],["oferta","Carta oferta"],["apartado","Apartado"]];
 const ACC_BLOQ={metas:["s-result"],inventario:["s-inv"],interesados:["s-embudo"],capdo:["rc-capdo","s-motor"],foda:["s-foda"],radar:["s-ic"]};
 function accVeUnion(desarrollos, rc){ const out={presentacion:true}; const L=Array.isArray(rc)?rc:[]; const ds=(desarrollos||[]).map(d=>String(d||"").trim().toLowerCase()).filter(Boolean);
   Object.keys(ACC_BLOQ).forEach(k=>{ out[k]=L.some(v=>v&&v.desarrollador&&ACC_BLOQ[k].includes(v.seccion)&&ds.includes(String(v.desarrollo||"").trim().toLowerCase())); }); return out; }
@@ -5934,7 +5935,8 @@ function ViewAccesos({ onToast }){
   const [busy,setBusy]=useState(""), [q,setQ]=useState("");
   const [inv,setInv]=useState(null);                // formulario de invitación abierto
   const [ligaDev,setLigaDev]=useState(null), [ligaDue,setLigaDue]=useState(null), [genDue,setGenDue]=useState(null);
-  const [veAb,setVeAb]=useState("");              // 👁 panel "Qué ve" abierto (clave de empresa)
+  const [veAb,setVeAb]=useState("");
+  const [devMin,setDevMin]=useState(null);         // 🚦 desde qué etapa ve prospectos cada desarrollo (app_config.dev_etapa_minima)              // 👁 panel "Qué ve" abierto (clave de empresa)
   const [cartaDe,setCartaDe]=useState("");          // correo de la persona con "📨 Mandar liga" abierto
   const [vip,setVip]=useState(null);                // ⭐ Invitación VIP abierta: {correo, nombre, empresa, ids}
   const [rcVis,setRcVis]=useState(null);           // 👁 lo que decide Intelligence (rc_secciones_vis), solo lectura
@@ -5951,6 +5953,7 @@ function ViewAccesos({ onToast }){
     const ws=XLSX.utils.json_to_sheet(filas), wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Uso de accesos"); XLSX.writeFile(wb,"Uso-accesos-desarrolladores-"+new Date().toISOString().slice(0,10)+".xlsx"); };
   const cargarDevs=async()=>{ const sbc=window.sb; if(!sbc) return; setErrD(""); cargarUso();
     try{ const r=await sbc.from("rc_secciones_vis").select("desarrollo,seccion,desarrollador").limit(20000); if(!r.error) setRcVis(r.data||[]); }catch(e){}
+    try{ const r=await sbc.rpc("app_config_get",{p_clave:"dev_etapa_minima"}); setDevMin((r&&!r.error&&r.data&&typeof r.data==="object")?r.data:{_todos:"visita"}); }catch(e){ setDevMin({_todos:"visita"}); }
     try{ const [a,b,c]=await Promise.all([sbc.rpc("landing_desarrolladores_admin"),sbc.rpc("landing_desarrollos_cat"),sbc.rpc("landing_invitaciones_admin")]);
       if(a.error) throw a.error; setRows(a.data||[]); setCat((b&&!b.error&&b.data)||[]); setInvs((c&&!c.error&&c.data)||[]); }
     catch(e){ setRows([]); setErrD(String((e&&e.message)||e)); }
@@ -6024,6 +6027,12 @@ function ViewAccesos({ onToast }){
   // 👁 QUÉ VE cada desarrollo (Dirección 30-nov: se administra en MacroPro). Escribe en rc_secciones_vis, la MISMA
   // tabla que el botón "Desarrollador · Sí/No" del Reporte Comercial de Intelligence (un solo dato, dos pantallas).
   // Prender = primer bloque de la sección; apagar = todos sus bloques, en cualquier variante del nombre del desarrollo.
+  // 🚦 Prospectos DESDE qué etapa ve el desarrollador (Dirección 30-nov: "a partir de visita"; Dirección ve todo).
+  // desa=null → para todos. Lo aplica la base (intel_dev_deals, supabase/dev_etapa_minima_v1.sql en la landing).
+  const setDevMinDesa=async(desa,etapa)=>{ setBusy("min-"+(desa||"_todos"));
+    try{ const {data,error}=await window.sb.rpc("dev_etapa_minima_set",{p_desarrollo:desa?String(desa).trim().toLowerCase():null,p_etapa:etapa||null}); if(error) throw error; setDevMin(data||{}); }
+    catch(e){ const msg=String((e&&e.message)||e); toast("No se pudo guardar: "+(/dev_etapa_minima_set|schema cache|does not exist/i.test(msg)?"falta correr supabase/dev_etapa_minima_v1.sql (landing).":/autoriz/i.test(msg)?"solo Dirección puede cambiarlo.":msg)); }
+    finally{ setBusy(""); } };
   const setVeDesa=async(desa,k,val)=>{ const bl=ACC_BLOQ[k]; if(!bl) return; const low=String(desa||"").trim().toLowerCase();
     const nombres=[...new Set((rcVis||[]).filter(v=>String(v.desarrollo||"").trim().toLowerCase()===low).map(v=>v.desarrollo))]; if(!nombres.length) nombres.push(String(desa).trim());
     let quien=null; try{ const u=await window.sb.auth.getUser(); quien=(u&&u.data&&u.data.user&&u.data.user.email)||null; }catch(_){}
@@ -6188,11 +6197,19 @@ function ViewAccesos({ onToast }){
           <div style={{fontWeight:800,color:B.navy,fontSize:13.5}}>👁 Qué ve {E.nombre} en su portal · por desarrollo</div>
           <div style={{fontSize:11.5,color:B.grey4,margin:"2px 0 8px"}}>Verde = lo ve. Se guarda al instante y aplica a todas sus personas. Es el mismo dato que el botón “Desarrollador · Sí/No” de Intelligence. La presentación siempre se ve.</div>
           {rcVis===null?<div style={{fontSize:12,color:B.grey4}}>Cargando…</div>:<div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",fontSize:12.5}}>
-            <thead><tr><th style={{...th,textAlign:"left"}}>Desarrollo</th>{ACC_SECS.filter(x=>ACC_BLOQ[x[0]]).map(x=><th key={x[0]} style={th} title={x[2]}>{x[1]}</th>)}</tr></thead>
+            <thead><tr><th style={{...th,textAlign:"left"}}>Desarrollo</th>{ACC_SECS.filter(x=>ACC_BLOQ[x[0]]).map(x=><th key={x[0]} style={th} title={x[2]}>{x[1]}</th>)}<th style={th} title="Los prospectos de etapas anteriores no los ve el desarrollador (sin contactar y descartados nunca)">Prospectos desde</th></tr></thead>
             <tbody>{E.desarrollos.map(d=>{ const u=accVeUnion([d],rcVis); return (<tr key={d}><td style={{...td,fontWeight:700,color:B.navy}}>{d}</td>
               {ACC_SECS.filter(x=>ACC_BLOQ[x[0]]).map(x=>{ const on=!!u[x[0]], bz=busy===("ve-"+String(d).trim().toLowerCase()+"-"+x[0]); return (<td key={x[0]} style={{...td,textAlign:"center"}}>
                 <button data-acc-ve-toggle={d+"|"+x[0]} disabled={bz} onClick={()=>setVeDesa(d,x[0],!on)} title={(on?"Lo ve · clic para ocultar":"No lo ve · clic para mostrar")+" · "+x[2]}
-                  style={{minWidth:44,padding:"4px 10px",borderRadius:999,border:"1px solid "+(on?"#15803d":B.grey2),background:on?"#dcfce7":"#fff",color:on?"#166534":B.grey4,fontWeight:800,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{bz?"…":(on?"Sí":"No")}</button></td>); })}</tr>); })}</tbody></table></div>}
+                  style={{minWidth:44,padding:"4px 10px",borderRadius:999,border:"1px solid "+(on?"#15803d":B.grey2),background:on?"#dcfce7":"#fff",color:on?"#166534":B.grey4,fontWeight:800,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{bz?"…":(on?"Sí":"No")}</button></td>); })}
+              <td style={{...td,textAlign:"center"}}>{(()=>{ const dl=String(d).trim().toLowerCase(), M=devMin||{}, propio=M[dl], val=propio||M._todos||"visita"; return (
+                <select data-acc-min={d} disabled={devMin===null||busy===("min-"+d)} value={val} onChange={e=>setDevMinDesa(d,e.target.value)} title={propio?"Excepción de este desarrollo":"Usa el valor para todos"}
+                  style={{padding:"4px 6px",borderRadius:8,border:"1px solid "+(propio?B.navy:B.grey2),fontSize:12,fontFamily:"inherit",background:"#fff",color:B.navy,fontWeight:propio?800:400}}>
+                  {ACC_ETAPAS.map(x=><option key={x[0]} value={x[0]}>{x[1]}</option>)}</select>); })()}</td></tr>); })}</tbody></table></div>}
+          <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginTop:8,fontSize:12,color:B.grey4}}>🚦 Prospectos desde, <b style={{color:B.navy}}>para todos los desarrollos</b>:
+            <select data-acc-min-todos disabled={devMin===null||busy==="min-_todos"} value={(devMin&&devMin._todos)||"visita"} onChange={e=>setDevMinDesa(null,e.target.value)} style={{padding:"4px 6px",borderRadius:8,border:"1px solid "+B.grey2,fontSize:12,fontFamily:"inherit"}}>
+              {ACC_ETAPAS.map(x=><option key={x[0]} value={x[0]}>{x[1]}</option>)}</select>
+            <span>· Sin contactar y descartados nunca los ve. Tú (Dirección) sigues viendo todo.</span></div>
         </div>)}
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}>
           <thead><tr><th style={th}>Persona</th><th style={th}>Desarrollos</th><th style={th}>Estado</th><th style={th}>Entradas (30 días)</th><th style={th}>Última vez</th><th style={th}></th></tr></thead>
