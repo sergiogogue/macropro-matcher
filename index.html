@@ -6102,6 +6102,26 @@ function ViewAccesos({ onToast }){
   const nLig=terrenos.filter(t=>t.act.length).length;
   const vig6=(()=>{ const d=new Date(); d.setMonth(d.getMonth()+6); return d.toISOString().slice(0,10); })();
 
+  // Formulario de alta / "Desarrollos que ve". Para una persona existente se abre JUNTO a su renglón (Dirección 30-nov:
+  // "no puedo seleccionar los desarrollos": antes salía arriba de la pantalla y no se veía).
+  const invFormEl=inv?(<div style={{margin:"12px 0",padding:"14px",border:"1px solid "+B.grey1,borderRadius:12,background:"#f8fafc"}}>
+        <div style={{fontWeight:800,color:B.navy,fontSize:14,marginBottom:8}}>{inv.existente?("🏗 Desarrollos que ve "+(inv.nombre||inv.correo)):(inv.empresa?("Agregar persona a "+inv.empresa):"Invitar persona de un desarrollador")}</div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8}}>
+          <input placeholder="Correo de la persona *" value={inv.correo} readOnly={!!inv.existente} onChange={e=>setInv({...inv,correo:e.target.value})} style={{padding:"8px 10px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:13}}/>
+          <input placeholder="Nombre" value={inv.nombre} onChange={e=>setInv({...inv,nombre:e.target.value})} style={{padding:"8px 10px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:13}}/>
+          <input placeholder="Desarrollador (empresa)" value={inv.empresa} onChange={e=>setInv({...inv,empresa:e.target.value})} style={{padding:"8px 10px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:13}}/>
+        </div>
+        <div style={{fontSize:11.5,fontWeight:800,color:B.grey4,margin:"10px 0 4px",textTransform:"uppercase",letterSpacing:1}}>Desarrollos que puede ver *</div>
+        <input placeholder="Filtrar desarrollos" value={inv.bq} onChange={e=>setInv({...inv,bq:e.target.value})} style={{padding:"6px 9px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:12,marginBottom:6}}/>
+        <div style={{display:"flex",flexWrap:"wrap",gap:6,maxHeight:180,overflow:"auto"}}>
+          {(cat||[]).filter(c=>!inv.bq||ACC_NRM((c.nombre||"")+" "+(c.desarrollador||"")).includes(ACC_NRM(inv.bq))).map(c=>{ const on=inv.ids.includes(c.id); return (
+            <button key={c.id} onClick={()=>setInv({...inv,ids:on?inv.ids.filter(x=>x!==c.id):[...inv.ids,c.id]})} style={{padding:"5px 10px",borderRadius:999,fontSize:12,cursor:"pointer",border:"1px solid "+(on?B.navy:B.grey1),background:on?B.navy:"#fff",color:on?"#fff":B.navy}}>{on?"✓ ":""}{c.nombre}{c.desarrollador?<span style={{opacity:.65}}> · {c.desarrollador}</span>:null}</button>); })}
+        </div>
+        {inv.existente?(<div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}><button data-acc-guardar-des disabled={busy==="invitar"} style={btn(true)} onClick={()=>guardarDesarrollos(inv)}>{busy==="invitar"?"Guardando…":"Guardar desarrollos"}</button><button style={btn(false)} onClick={()=>setInv(null)}>Cancelar</button>
+          <div style={{fontSize:11.5,color:B.grey4,width:"100%"}}>Los que agregues quedan activos (si la persona ya tiene acceso). Los que desmarques se suspenden, no se borran.</div></div>):
+<>        <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}><button disabled={busy==="invitar"} style={btn(true)} onClick={()=>invitar(inv,true)}>{busy==="invitar"?"Creando…":"Dar acceso directo (correo + contraseña)"}</button><button disabled={busy==="invitar"} style={btn(false)} onClick={()=>invitar(inv,false)}>Solo mandar liga de invitación</button><button style={btn(false)} onClick={()=>setInv(null)}>Cancelar</button></div>
+        <div style={{fontSize:11.5,color:B.grey4,marginTop:6}}>Acceso directo: queda activo y te damos su contraseña para mandársela. Liga de invitación: la persona crea su contraseña y acepta términos; luego la activas.</div></>}
+      </div>):null;
   return (<div style={{maxWidth:1200,margin:"0 auto",padding:"24px 20px 40px"}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end",gap:12,flexWrap:"wrap"}}>
       <div><div style={{fontFamily:"'Playfair Display',serif",fontSize:30,fontWeight:800,color:B.navy}}>🔐 Accesos</div>
@@ -6138,24 +6158,7 @@ function ViewAccesos({ onToast }){
           <a href={"https://wa.me/?text="+encodeURIComponent("Hola, ya tienes acceso a Intelligence de Grupo Guía Macrolotes para ver tus desarrollos.\n\nEntra: "+LANDING_URL+"/intelligence.html\nCorreo: "+accDir.correo+"\nContraseña: "+accDir.password)} target="_blank" rel="noopener noreferrer" style={{...btn("gold"),textDecoration:"none"}}>💬 Enviar por WhatsApp</a>
           <button style={btn(false)} onClick={()=>setAccDir(null)}>Listo</button></div>
         <div style={{fontSize:11.5,color:"#166534",marginTop:6}}>Cópiala ahora: por seguridad no se vuelve a mostrar. Si la pierde, genera otra.</div></div>)}
-      {inv&&(<div style={{margin:"12px 0",padding:"14px",border:"1px solid "+B.grey1,borderRadius:12,background:"#f8fafc"}}>
-        <div style={{fontWeight:800,color:B.navy,fontSize:14,marginBottom:8}}>{inv.existente?("🏗 Desarrollos que ve "+(inv.nombre||inv.correo)):(inv.empresa?("Agregar persona a "+inv.empresa):"Invitar persona de un desarrollador")}</div>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8}}>
-          <input placeholder="Correo de la persona *" value={inv.correo} readOnly={!!inv.existente} onChange={e=>setInv({...inv,correo:e.target.value})} style={{padding:"8px 10px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:13}}/>
-          <input placeholder="Nombre" value={inv.nombre} onChange={e=>setInv({...inv,nombre:e.target.value})} style={{padding:"8px 10px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:13}}/>
-          <input placeholder="Desarrollador (empresa)" value={inv.empresa} onChange={e=>setInv({...inv,empresa:e.target.value})} style={{padding:"8px 10px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:13}}/>
-        </div>
-        <div style={{fontSize:11.5,fontWeight:800,color:B.grey4,margin:"10px 0 4px",textTransform:"uppercase",letterSpacing:1}}>Desarrollos que puede ver *</div>
-        <input placeholder="Filtrar desarrollos" value={inv.bq} onChange={e=>setInv({...inv,bq:e.target.value})} style={{padding:"6px 9px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:12,marginBottom:6}}/>
-        <div style={{display:"flex",flexWrap:"wrap",gap:6,maxHeight:180,overflow:"auto"}}>
-          {(cat||[]).filter(c=>!inv.bq||ACC_NRM((c.nombre||"")+" "+(c.desarrollador||"")).includes(ACC_NRM(inv.bq))).map(c=>{ const on=inv.ids.includes(c.id); return (
-            <button key={c.id} onClick={()=>setInv({...inv,ids:on?inv.ids.filter(x=>x!==c.id):[...inv.ids,c.id]})} style={{padding:"5px 10px",borderRadius:999,fontSize:12,cursor:"pointer",border:"1px solid "+(on?B.navy:B.grey1),background:on?B.navy:"#fff",color:on?"#fff":B.navy}}>{on?"✓ ":""}{c.nombre}{c.desarrollador?<span style={{opacity:.65}}> · {c.desarrollador}</span>:null}</button>); })}
-        </div>
-        {inv.existente?(<div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}><button data-acc-guardar-des disabled={busy==="invitar"} style={btn(true)} onClick={()=>guardarDesarrollos(inv)}>{busy==="invitar"?"Guardando…":"Guardar desarrollos"}</button><button style={btn(false)} onClick={()=>setInv(null)}>Cancelar</button>
-          <div style={{fontSize:11.5,color:B.grey4,width:"100%"}}>Los que agregues quedan activos (si la persona ya tiene acceso). Los que desmarques se suspenden, no se borran.</div></div>):
-<>        <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}><button disabled={busy==="invitar"} style={btn(true)} onClick={()=>invitar(inv,true)}>{busy==="invitar"?"Creando…":"Dar acceso directo (correo + contraseña)"}</button><button disabled={busy==="invitar"} style={btn(false)} onClick={()=>invitar(inv,false)}>Solo mandar liga de invitación</button><button style={btn(false)} onClick={()=>setInv(null)}>Cancelar</button></div>
-        <div style={{fontSize:11.5,color:B.grey4,marginTop:6}}>Acceso directo: queda activo y te damos su contraseña para mandársela. Liga de invitación: la persona crea su contraseña y acepta términos; luego la activas.</div></>}
-      </div>)}
+      {inv&&!inv.existente&&invFormEl}
       {usoErr&&<div style={{margin:"10px 0",padding:"9px 12px",border:"1px solid #fcd34d",background:"#fffbeb",borderRadius:10,fontSize:12.5,color:"#92400e"}}>📊 {usoErr}</div>}
       {rows!==null&&devEmp.length>0&&!usoErr&&<div style={{display:"flex",justifyContent:"flex-end",marginTop:10}}><button data-acc-exportar style={btn(false)} onClick={exportarUso}>⬇️ Exportar uso (Excel)</button></div>}
       {rows===null&&<div style={{padding:12,color:B.grey4}}>Cargando…</div>}
@@ -6204,6 +6207,7 @@ function ViewAccesos({ onToast }){
               </div>
               {L.length>histN&&<button onClick={()=>setHistN(n=>n+50)} style={{marginTop:8,border:"1.5px solid "+B.grey2,background:"#fff",borderRadius:8,padding:"5px 11px",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Ver más</button>}
             </div>); })()}</td></tr>)}
+            {inv&&inv.existente&&String(inv.correo||"").toLowerCase()===c&&(<tr data-acc-des-inline={c}><td colSpan={6} style={{padding:"0 10px 12px"}}>{invFormEl}</td></tr>)}
             {cartaDe===c&&(<tr><td colSpan={6} style={{padding:"0 10px 12px"}}><AccCarta key={c} g={g} vv={vv} onCerrar={()=>setCartaDe("")} onToast={toast}/></td></tr>)}
           </React.Fragment>); })}</tbody></table></div>
       </div>); })}

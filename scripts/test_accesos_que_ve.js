@@ -62,10 +62,11 @@ const toasts = [];
   ok(!!$('[data-acc-cambiar-des="lvega@tya.com.mx"]') && !!$('[data-acc-nombre="lvega@tya.com.mx"]'), 'Junto a sus desarrollos hay "✏️ Cambiar" y el nombre también abre el selector');
   clic($('[data-acc-nombre="lvega@tya.com.mx"]')); await espera();
   ok(!!$('[data-acc-guardar-des]'), 'Clic en el nombre abre "Desarrollos que ve"');
+  ok(!!$('[data-acc-des-inline="lvega@tya.com.mx"] [data-acc-guardar-des]'), 'El selector se abre JUNTO al renglón de la persona (no arriba de la pantalla)');
   clic([...window.document.querySelectorAll('button')].find((b) => b.textContent === 'Cancelar')); await espera();
   // ✏️ Desarrollos de Lalo: agregar Alva, quitar Kulkana, volver a dar Punto Sur
   const ed = $('[data-acc-cambiar-des="lvega@tya.com.mx"]'); ok(!!ed, 'Hay botón "✏️ Cambiar" por persona'); clic(ed); await espera();
-  ok(!!$('[data-acc-guardar-des]'), 'Se abre el editor de desarrollos (sin botones de contraseña ni liga)');
+  ok(!!$('[data-acc-des-inline="lvega@tya.com.mx"] [data-acc-guardar-des]'), 'Se abre el editor de desarrollos junto a la persona (sin botones de contraseña ni liga)');
   const chip = (nom) => [...window.document.querySelectorAll('button')].find((b) => b.textContent.replace('✓ ', '').startsWith(nom) && b.textContent.includes('· TYA'));
   ok(chip('Kulkana').textContent.startsWith('✓') && !chip('Punto Sur').textContent.startsWith('✓'), 'Marcados: los activos; Punto Sur (suspendido) desmarcado');
   clic(chip('Alva')); await espera(); clic(chip('Kulkana')); await espera(); clic(chip('Punto Sur')); await espera();
