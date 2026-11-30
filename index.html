@@ -5934,6 +5934,7 @@ function ViewAccesos({ onToast }){
   const [busy,setBusy]=useState(""), [q,setQ]=useState("");
   const [inv,setInv]=useState(null);                // formulario de invitación abierto
   const [ligaDev,setLigaDev]=useState(null), [ligaDue,setLigaDue]=useState(null), [genDue,setGenDue]=useState(null);
+  React.useEffect(()=>{ if(!(inv&&inv.existente)) return; const k=(e)=>{ if(e.key==="Escape"&&busy!=="invitar") setInv(null); }; window.addEventListener("keydown",k); return ()=>window.removeEventListener("keydown",k); },[inv&&inv.existente,busy]);
   const [cartaDe,setCartaDe]=useState("");          // correo de la persona con "📨 Mandar liga" abierto
   const [vip,setVip]=useState(null);                // ⭐ Invitación VIP abierta: {correo, nombre, empresa, ids}
   const [rcVis,setRcVis]=useState(null);           // 👁 lo que decide Intelligence (rc_secciones_vis), solo lectura
@@ -6159,6 +6160,27 @@ function ViewAccesos({ onToast }){
           <button style={btn(false)} onClick={()=>setAccDir(null)}>Listo</button></div>
         <div style={{fontSize:11.5,color:"#166534",marginTop:6}}>Cópiala ahora: por seguridad no se vuelve a mostrar. Si la pierde, genera otra.</div></div>)}
       {inv&&!inv.existente&&invFormEl}
+      {inv&&inv.existente&&(()=>{ const g0=(grupos||[]).find(x=>String(x.correo||"").toLowerCase()===String(inv.correo||"").toLowerCase()); const sel=new Set(inv.ids); const emp=ACC_NRM(inv.empresa||"");
+        const lista=(cat||[]).filter(c=>!inv.bq||ACC_NRM((c.nombre||"")+" "+(c.desarrollador||"")).includes(ACC_NRM(inv.bq)));
+        const suyos=lista.filter(c=>sel.has(c.id)||(emp&&ACC_NRM(c.desarrollador||"")===emp)), otros=lista.filter(c=>!suyos.includes(c));
+        const chip=(c)=>{ const on=sel.has(c.id); return (<button key={c.id} data-acc-chip={c.nombre} onClick={()=>setInv({...inv,ids:on?inv.ids.filter(x=>x!==c.id):[...inv.ids,c.id]})} style={{padding:"7px 12px",borderRadius:999,fontSize:13,cursor:"pointer",fontFamily:"inherit",border:"1.5px solid "+(on?B.navy:B.grey2),background:on?B.navy:"#fff",color:on?"#fff":B.navy,fontWeight:on?800:600}}>{on?"✓ ":""}{c.nombre}{c.desarrollador?<span style={{opacity:.65,fontWeight:500}}> · {c.desarrollador}</span>:null}</button>); };
+        return (<div data-acc-des-modal onClick={e=>{ if(e.target===e.currentTarget&&busy!=="invitar") setInv(null); }} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(11,31,51,.55)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+          <div style={{background:"#fff",borderRadius:16,width:"min(720px,100%)",maxHeight:"calc(100vh - 32px)",display:"flex",flexDirection:"column",boxShadow:"0 20px 60px rgba(0,0,0,.35)"}}>
+            <div style={{display:"flex",alignItems:"flex-start",gap:10,padding:"16px 20px",borderBottom:"1px solid "+B.grey1}}>
+              <div style={{flex:1}}><div style={{fontFamily:"'Playfair Display',serif",fontSize:20,fontWeight:800,color:B.navy}}>🏗 Desarrollos que ve</div>
+                <div style={{fontSize:13,color:B.grey4,marginTop:2}}><b style={{color:B.navy}}>{inv.nombre||inv.correo}</b> · {inv.correo}{inv.empresa?(" · "+inv.empresa):""}</div></div>
+              <button data-acc-des-cerrar aria-label="Cerrar" disabled={busy==="invitar"} onClick={()=>setInv(null)} style={{border:"none",background:"#f1f5f9",borderRadius:10,width:36,height:36,fontSize:18,cursor:"pointer",color:B.navy}}>✕</button></div>
+            <div style={{padding:"14px 20px",overflowY:"auto"}}>
+              <div style={{fontSize:12.5,color:B.grey4,marginBottom:10}}>Marca los desarrollos que <b>esta persona</b> puede ver. Solo aplica a ella; no cambia a los demás de {inv.empresa||"su empresa"}. {g0?("Hoy ve "+g0.filas.filter(r=>r.estado==="activo").length+" desarrollo(s)."):""}</div>
+              <input placeholder="Buscar desarrollo" value={inv.bq} onChange={e=>setInv({...inv,bq:e.target.value})} style={{width:"100%",boxSizing:"border-box",padding:"8px 11px",border:"1px solid "+B.grey2,borderRadius:9,fontSize:13,marginBottom:12,fontFamily:"inherit"}}/>
+              {suyos.length>0&&<><div style={{fontSize:11,fontWeight:800,color:B.grey4,textTransform:"uppercase",letterSpacing:1,marginBottom:6}}>De {inv.empresa||"su empresa"}</div><div style={{display:"flex",flexWrap:"wrap",gap:7,marginBottom:14}}>{suyos.map(chip)}</div></>}
+              {otros.length>0&&<><div style={{fontSize:11,fontWeight:800,color:B.grey4,textTransform:"uppercase",letterSpacing:1,marginBottom:6}}>Otros desarrollos</div><div style={{display:"flex",flexWrap:"wrap",gap:7}}>{otros.map(chip)}</div></>}
+            </div>
+            <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",padding:"12px 20px",borderTop:"1px solid "+B.grey1,background:"#f8fafc",borderRadius:"0 0 16px 16px"}}>
+              <span style={{flex:1,minWidth:200,fontSize:12,color:B.grey4}}><b style={{color:B.navy}}>{inv.ids.length}</b> seleccionado(s). Los que desmarques se suspenden (no se borran).</span>
+              <button style={btn(false)} disabled={busy==="invitar"} onClick={()=>setInv(null)}>Cancelar</button>
+              <button data-acc-guardar-des style={btn(true)} disabled={busy==="invitar"} onClick={()=>guardarDesarrollos(inv)}>{busy==="invitar"?"Guardando…":"Guardar desarrollos"}</button></div>
+          </div></div>); })()}
       {usoErr&&<div style={{margin:"10px 0",padding:"9px 12px",border:"1px solid #fcd34d",background:"#fffbeb",borderRadius:10,fontSize:12.5,color:"#92400e"}}>📊 {usoErr}</div>}
       {rows!==null&&devEmp.length>0&&!usoErr&&<div style={{display:"flex",justifyContent:"flex-end",marginTop:10}}><button data-acc-exportar style={btn(false)} onClick={exportarUso}>⬇️ Exportar uso (Excel)</button></div>}
       {rows===null&&<div style={{padding:12,color:B.grey4}}>Cargando…</div>}
@@ -6207,7 +6229,6 @@ function ViewAccesos({ onToast }){
               </div>
               {L.length>histN&&<button onClick={()=>setHistN(n=>n+50)} style={{marginTop:8,border:"1.5px solid "+B.grey2,background:"#fff",borderRadius:8,padding:"5px 11px",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Ver más</button>}
             </div>); })()}</td></tr>)}
-            {inv&&inv.existente&&String(inv.correo||"").toLowerCase()===c&&(<tr data-acc-des-inline={c}><td colSpan={6} style={{padding:"0 10px 12px"}}>{invFormEl}</td></tr>)}
             {cartaDe===c&&(<tr><td colSpan={6} style={{padding:"0 10px 12px"}}><AccCarta key={c} g={g} vv={vv} onCerrar={()=>setCartaDe("")} onToast={toast}/></td></tr>)}
           </React.Fragment>); })}</tbody></table></div>
       </div>); })}
