@@ -58,25 +58,15 @@ const toasts = [];
   } catch (e) { console.error('❌ CRASH al montar Accesos:', e); process.exit(1); }
   try {
   await espera(200);
-  ok(!!$('[data-acc-que-ve]'), 'Hay botón "👁 Qué ve" en la tarjeta de TYA');
-  clic($('[data-acc-que-ve]')); await espera();
-  ok(!!$('[data-acc-ve-panel]'), 'Se abre el panel Qué ve');
-  const t = (d, k) => $(`[data-acc-ve-toggle="${d}|${k}"]`);
-  ok(t('GRANVALLE', 'inventario') && t('GRANVALLE', 'inventario').textContent === 'Sí', 'GRANVALLE · Inventario = Sí (lee "Granvalle" sin importar mayúsculas)');
-  ok(t('GRANVALLE', 'foda') && t('GRANVALLE', 'foda').textContent === 'No', 'GRANVALLE · FODA = No');
-  clic(t('GRANVALLE', 'foda')); await espera(120);
-  const u1 = log.filter((x) => x.upsert === 'rc_secciones_vis').pop();
-  ok(u1 && u1.filas.length === 1 && u1.filas[0].desarrollo === 'Granvalle' && u1.filas[0].seccion === 's-foda' && u1.filas[0].desarrollador === true && u1.opt.onConflict === 'desarrollo,seccion', 'Prender FODA escribe Granvalle/s-foda = true (mismo nombre que Intelligence, sin duplicar)');
-  ok(t('GRANVALLE', 'foda').textContent === 'Sí', 'El interruptor se ve en Sí tras guardar');
-  clic(t('Kulkana', 'capdo')); await espera(120);
-  const u2 = log.filter((x) => x.upsert === 'rc_secciones_vis').pop();
-  ok(u2.filas.length === 1 && u2.filas[0].seccion === 'rc-capdo' && u2.filas[0].desarrollador === true, 'Prender Plan CAP-DO escribe rc-capdo');
-  clic(t('Kulkana', 'capdo')); await espera(120);
-  const u3 = log.filter((x) => x.upsert === 'rc_secciones_vis').pop();
-  ok(u3.filas.length === 2 && u3.filas.every((f) => f.desarrollador === false) && u3.filas.map((f) => f.seccion).sort().join() === 'rc-capdo,s-motor', 'Apagar Plan CAP-DO apaga sus 2 bloques (rc-capdo y s-motor)');
+  ok(!$('[data-acc-que-ve]') && !!$('[data-acc-ve-intel]'), 'Sin panel Qué ve: las secciones se deciden en Intelligence (solo se muestra el resumen)');
+  ok(!!$('[data-acc-cambiar-des="lvega@tya.com.mx"]') && !!$('[data-acc-nombre="lvega@tya.com.mx"]'), 'Junto a sus desarrollos hay "✏️ Cambiar" y el nombre también abre el selector');
+  clic($('[data-acc-nombre="lvega@tya.com.mx"]')); await espera();
+  ok(!!$('[data-acc-guardar-des]'), 'Clic en el nombre abre "Desarrollos que ve"');
+  ok(!!$('[data-acc-des-inline="lvega@tya.com.mx"] [data-acc-guardar-des]'), 'El selector se abre JUNTO al renglón de la persona (no arriba de la pantalla)');
+  clic([...window.document.querySelectorAll('button')].find((b) => b.textContent === 'Cancelar')); await espera();
   // ✏️ Desarrollos de Lalo: agregar Alva, quitar Kulkana, volver a dar Punto Sur
-  const ed = $('[data-acc-editar-des="lvega@tya.com.mx"]'); ok(!!ed, 'Hay botón "✏️ Desarrollos" por persona'); clic(ed); await espera();
-  ok(!!$('[data-acc-guardar-des]'), 'Se abre el editor de desarrollos (sin botones de contraseña ni liga)');
+  const ed = $('[data-acc-cambiar-des="lvega@tya.com.mx"]'); ok(!!ed, 'Hay botón "✏️ Cambiar" por persona'); clic(ed); await espera();
+  ok(!!$('[data-acc-des-inline="lvega@tya.com.mx"] [data-acc-guardar-des]'), 'Se abre el editor de desarrollos junto a la persona (sin botones de contraseña ni liga)');
   const chip = (nom) => [...window.document.querySelectorAll('button')].find((b) => b.textContent.replace('✓ ', '').startsWith(nom) && b.textContent.includes('· TYA'));
   ok(chip('Kulkana').textContent.startsWith('✓') && !chip('Punto Sur').textContent.startsWith('✓'), 'Marcados: los activos; Punto Sur (suspendido) desmarcado');
   clic(chip('Alva')); await espera(); clic(chip('Kulkana')); await espera(); clic(chip('Punto Sur')); await espera();
