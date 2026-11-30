@@ -5934,6 +5934,7 @@ function ViewAccesos({ onToast }){
   const [busy,setBusy]=useState(""), [q,setQ]=useState("");
   const [inv,setInv]=useState(null);                // formulario de invitación abierto
   const [ligaDev,setLigaDev]=useState(null), [ligaDue,setLigaDue]=useState(null), [genDue,setGenDue]=useState(null);
+  const [veAb,setVeAb]=useState("");              // 👁 panel "Qué ve" abierto (clave de empresa)
   const [cartaDe,setCartaDe]=useState("");          // correo de la persona con "📨 Mandar liga" abierto
   const [vip,setVip]=useState(null);                // ⭐ Invitación VIP abierta: {correo, nombre, empresa, ids}
   const [rcVis,setRcVis]=useState(null);           // 👁 lo que decide Intelligence (rc_secciones_vis), solo lectura
@@ -6001,6 +6002,37 @@ function ViewAccesos({ onToast }){
   const reinvitar=async(g)=>{ setBusy(g.correo); try{ const {data,error}=await window.sb.rpc("landing_invitacion_crear",{p:{correo:g.correo,nombre:g.nombre||null,empresa:g.empresa||null,desarrollo_ids:g.filas.map(r=>r.desarrollo_id)}}); if(error) throw error; if(data&&data.error) throw new Error(data.error);
       setLigaDev({url:ligaInv(data.token),correo:g.correo}); toast("Nueva liga de invitación (la anterior quedó invalidada)."); cargarDevs(); }
     catch(e){ toast("No se pudo: "+String((e&&e.message)||e)); } finally{ setBusy(""); } };
+  // ✏️ DESARROLLOS de una persona que ya existe (Dirección 30-nov: "se administra en MacroPro"). Agrega los nuevos
+  // (landing_invitacion_crear solo inserta los que faltan; no toca los existentes), los activa si la persona ya está
+  // activa (con su convenio), reactiva los que vuelven a marcarse y SUSPENDE los que se desmarcan (no se borran).
+  const guardarDesarrollos=async(f)=>{ const correo=String(f.correo||"").trim().toLowerCase(); const g=grupos.find(x=>String(x.correo||"").toLowerCase()===correo); if(!g){ setInv(null); return; }
+    const porId={}; g.filas.forEach(r=>{ porId[r.desarrollo_id]=r; });
+    const nuevos=f.ids.filter(id=>!porId[id]), volver=g.filas.filter(r=>f.ids.includes(r.desarrollo_id)&&r.estado==="suspendido"), quitar=g.filas.filter(r=>!f.ids.includes(r.desarrollo_id)&&r.estado!=="suspendido");
+    if(!nuevos.length&&!volver.length&&!quitar.length){ setInv(null); return; }
+    if(!f.ids.length){ toast("Deja al menos un desarrollo (para quitarle todo usa Suspender)."); return; }
+    if(quitar.length&&!window.confirm("Se suspenderá el acceso de "+(g.nombre||correo)+" a: "+quitar.map(r=>r.desarrollo).join(", ")+". ¿Continuar?")) return;
+    setBusy("invitar");
+    try{ const activa=g.est==="activo"; const activar=async(r)=>{ if(g.conv&&!r.convenio_firmado){ const c1=await window.sb.rpc("landing_desarrollador_convenio",{p_id:r.id,p_firmado:true}); if(c1.error) throw c1.error; }
+        const e1=await window.sb.rpc("landing_desarrollador_estado",{p_id:r.id,p_estado:"activo"}); if(e1.error) throw e1.error; };
+      if(nuevos.length){ const {data,error}=await window.sb.rpc("landing_invitacion_crear",{p:{correo,nombre:g.nombre||null,empresa:g.empresa||null,desarrollo_ids:nuevos}}); if(error) throw error; if(data&&data.error) throw new Error(data.error);
+        if(activa){ const a=await window.sb.rpc("landing_desarrolladores_admin"); if(a.error) throw a.error;
+          for(const r of (a.data||[]).filter(r=>String(r.correo||"").toLowerCase()===correo&&nuevos.includes(r.desarrollo_id)&&r.estado!=="activo")) await activar(r); } }
+      if(activa) for(const r of volver) await activar(r);
+      for(const r of quitar){ const e2=await window.sb.rpc("landing_desarrollador_estado",{p_id:r.id,p_estado:"suspendido"}); if(e2.error) throw e2.error; }
+      setInv(null); toast("✅ Desarrollos de "+(g.nombre||correo)+" actualizados"+(activa?"":" (quedan pendientes hasta que la persona active su acceso)")+"."); cargarDevs(); }
+    catch(e){ toast("No se pudo guardar: "+String((e&&e.message)||e)); cargarDevs(); } finally{ setBusy(""); } };
+  // 👁 QUÉ VE cada desarrollo (Dirección 30-nov: se administra en MacroPro). Escribe en rc_secciones_vis, la MISMA
+  // tabla que el botón "Desarrollador · Sí/No" del Reporte Comercial de Intelligence (un solo dato, dos pantallas).
+  // Prender = primer bloque de la sección; apagar = todos sus bloques, en cualquier variante del nombre del desarrollo.
+  const setVeDesa=async(desa,k,val)=>{ const bl=ACC_BLOQ[k]; if(!bl) return; const low=String(desa||"").trim().toLowerCase();
+    const nombres=[...new Set((rcVis||[]).filter(v=>String(v.desarrollo||"").trim().toLowerCase()===low).map(v=>v.desarrollo))]; if(!nombres.length) nombres.push(String(desa).trim());
+    let quien=null; try{ const u=await window.sb.auth.getUser(); quien=(u&&u.data&&u.data.user&&u.data.user.email)||null; }catch(_){}
+    const ahora=new Date().toISOString(), filas=[]; nombres.forEach(n=>(val?[bl[0]]:bl).forEach(sec=>filas.push({desarrollo:n,seccion:sec,desarrollador:val,actualizado_por:quien,actualizado_en:ahora})));
+    setBusy("ve-"+low+"-"+k);
+    try{ const {error}=await window.sb.from("rc_secciones_vis").upsert(filas,{onConflict:"desarrollo,seccion"}); if(error) throw error;
+      setRcVis(prev=>{ const L=(prev||[]).filter(v=>!filas.some(f=>f.desarrollo===v.desarrollo&&f.seccion===v.seccion)); return [...L,...filas.map(f=>({desarrollo:f.desarrollo,seccion:f.seccion,desarrollador:f.desarrollador}))]; }); }
+    catch(e){ const msg=String((e&&e.message)||e); toast("No se pudo guardar: "+(/row-level|permission|policy|denied/i.test(msg)?"solo Dirección puede cambiar lo que ve el desarrollador.":msg)); }
+    finally{ setBusy(""); } };
   const setEstado=async(g,estado)=>{ if(estado==="suspendido"&&!window.confirm("¿Suspender a "+(g.nombre||g.correo)+"? Dejará de poder entrar.")) return; setBusy(g.correo);
     try{ if(estado==="activo"&&!g.conv){ const r1=await window.sb.rpc("landing_desarrollador_convenio_correo",{p_correo:g.correo,p_firmado:true}); if(r1.error) throw r1.error; }
       const {error}=await window.sb.rpc("landing_desarrollador_estado_correo",{p_correo:g.correo,p_estado:estado}); if(error) throw error; toast((g.nombre||g.correo)+": "+(estado==="activo"?"activo":"suspendido")+"."); cargarDevs(); }
@@ -6120,9 +6152,9 @@ function ViewAccesos({ onToast }){
           <button style={btn(false)} onClick={()=>setAccDir(null)}>Listo</button></div>
         <div style={{fontSize:11.5,color:"#166534",marginTop:6}}>Cópiala ahora: por seguridad no se vuelve a mostrar. Si la pierde, genera otra.</div></div>)}
       {inv&&(<div style={{margin:"12px 0",padding:"14px",border:"1px solid "+B.grey1,borderRadius:12,background:"#f8fafc"}}>
-        <div style={{fontWeight:800,color:B.navy,fontSize:14,marginBottom:8}}>{inv.empresa?("Agregar persona a "+inv.empresa):"Invitar persona de un desarrollador"}</div>
+        <div style={{fontWeight:800,color:B.navy,fontSize:14,marginBottom:8}}>{inv.existente?("✏️ Desarrollos de "+(inv.nombre||inv.correo)):(inv.empresa?("Agregar persona a "+inv.empresa):"Invitar persona de un desarrollador")}</div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8}}>
-          <input placeholder="Correo de la persona *" value={inv.correo} onChange={e=>setInv({...inv,correo:e.target.value})} style={{padding:"8px 10px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:13}}/>
+          <input placeholder="Correo de la persona *" value={inv.correo} readOnly={!!inv.existente} onChange={e=>setInv({...inv,correo:e.target.value})} style={{padding:"8px 10px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:13}}/>
           <input placeholder="Nombre" value={inv.nombre} onChange={e=>setInv({...inv,nombre:e.target.value})} style={{padding:"8px 10px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:13}}/>
           <input placeholder="Desarrollador (empresa)" value={inv.empresa} onChange={e=>setInv({...inv,empresa:e.target.value})} style={{padding:"8px 10px",border:"1px solid "+B.grey1,borderRadius:8,fontSize:13}}/>
         </div>
@@ -6132,8 +6164,10 @@ function ViewAccesos({ onToast }){
           {(cat||[]).filter(c=>!inv.bq||ACC_NRM((c.nombre||"")+" "+(c.desarrollador||"")).includes(ACC_NRM(inv.bq))).map(c=>{ const on=inv.ids.includes(c.id); return (
             <button key={c.id} onClick={()=>setInv({...inv,ids:on?inv.ids.filter(x=>x!==c.id):[...inv.ids,c.id]})} style={{padding:"5px 10px",borderRadius:999,fontSize:12,cursor:"pointer",border:"1px solid "+(on?B.navy:B.grey1),background:on?B.navy:"#fff",color:on?"#fff":B.navy}}>{on?"✓ ":""}{c.nombre}{c.desarrollador?<span style={{opacity:.65}}> · {c.desarrollador}</span>:null}</button>); })}
         </div>
-        <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}><button disabled={busy==="invitar"} style={btn(true)} onClick={()=>invitar(inv,true)}>{busy==="invitar"?"Creando…":"Dar acceso directo (correo + contraseña)"}</button><button disabled={busy==="invitar"} style={btn(false)} onClick={()=>invitar(inv,false)}>Solo mandar liga de invitación</button><button style={btn(false)} onClick={()=>setInv(null)}>Cancelar</button></div>
-        <div style={{fontSize:11.5,color:B.grey4,marginTop:6}}>Acceso directo: queda activo y te damos su contraseña para mandársela. Liga de invitación: la persona crea su contraseña y acepta términos; luego la activas.</div>
+        {inv.existente?(<div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}><button data-acc-guardar-des disabled={busy==="invitar"} style={btn(true)} onClick={()=>guardarDesarrollos(inv)}>{busy==="invitar"?"Guardando…":"Guardar desarrollos"}</button><button style={btn(false)} onClick={()=>setInv(null)}>Cancelar</button>
+          <div style={{fontSize:11.5,color:B.grey4,width:"100%"}}>Los que agregues quedan activos (si la persona ya tiene acceso). Los que desmarques se suspenden, no se borran.</div></div>):
+<>        <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}><button disabled={busy==="invitar"} style={btn(true)} onClick={()=>invitar(inv,true)}>{busy==="invitar"?"Creando…":"Dar acceso directo (correo + contraseña)"}</button><button disabled={busy==="invitar"} style={btn(false)} onClick={()=>invitar(inv,false)}>Solo mandar liga de invitación</button><button style={btn(false)} onClick={()=>setInv(null)}>Cancelar</button></div>
+        <div style={{fontSize:11.5,color:B.grey4,marginTop:6}}>Acceso directo: queda activo y te damos su contraseña para mandársela. Liga de invitación: la persona crea su contraseña y acepta términos; luego la activas.</div></>}
       </div>)}
       {usoErr&&<div style={{margin:"10px 0",padding:"9px 12px",border:"1px solid #fcd34d",background:"#fffbeb",borderRadius:10,fontSize:12.5,color:"#92400e"}}>📊 {usoErr}</div>}
       {rows!==null&&devEmp.length>0&&!usoErr&&<div style={{display:"flex",justifyContent:"flex-end",marginTop:10}}><button data-acc-exportar style={btn(false)} onClick={exportarUso}>⬇️ Exportar uso (Excel)</button></div>}
@@ -6146,9 +6180,20 @@ function ViewAccesos({ onToast }){
             <div style={{fontSize:12,color:B.grey4}}>{E.personas.length} persona{E.personas.length===1?"":"s"} · {E.activos} activa{E.activos===1?"":"s"} · desarrollos: {E.desarrollos.join(", ")||"—"}</div>
             {usoEv&&!usoErr&&(()=>{ const U=E.personas.map(g=>accUsoDe(usoEv[String(g.correo||"").toLowerCase()])); const ent=U.reduce((a,u)=>a+u.entradas,0), quien=U.filter(u=>u.entradas>0).length;
               return <div data-acc-uso-emp={E.k} style={{fontSize:12,color:B.navy,marginTop:2}}>📊 Últimos 30 días: <b>{ent} entrada{ent===1?"":"s"}</b> · {quien} de {E.personas.length} entraron</div>; })()}</div>
-          <span data-acc-ve-intel={E.k} title="Se decide en Intelligence → Reporte Comercial (botón 'Desarrollador · Sí/No' de cada bloque)" style={{fontSize:11.5,color:B.grey4,maxWidth:300}}>👁 Lo que ve <b style={{color:B.navy}}>se decide en Intelligence</b>{(()=>{ const u=accVeUnion(E.personas.flatMap(g=>(g.filas||[]).filter(r=>r.estado==="activo").map(r=>r.desarrollo)),rcVis); const l=ACC_SECS.filter(x=>u[x[0]]).map(x=>x[1]); return rcVis?(": "+(l.length?l.join(" · "):"nada todavía")):""; })()}</span>
+          <span data-acc-ve-intel={E.k} style={{fontSize:11.5,color:B.grey4,maxWidth:300}}>👁 Ve{(()=>{ const u=accVeUnion(E.personas.flatMap(g=>(g.filas||[]).filter(r=>r.estado==="activo").map(r=>r.desarrollo)),rcVis); const l=ACC_SECS.filter(x=>u[x[0]]).map(x=>x[1]); return rcVis?(": "+(l.length?l.join(" · "):"nada todavía")):""; })()}</span>
+          <button data-acc-que-ve={E.k} style={btn(veAb===E.k)} onClick={()=>setVeAb(veAb===E.k?"":E.k)} title="Elige qué secciones ve cada desarrollo (lo mismo que 'Desarrollador · Sí/No' en Intelligence)">👁 Qué ve</button>
           <button style={btn("gold")} onClick={()=>setInv({correo:"",nombre:"",empresa:E.nombre==="Sin desarrollador"?"":E.nombre,ids:[],bq:E.nombre==="Sin desarrollador"?"":E.nombre})}>＋ Agregar persona</button>
         </div>
+        {veAb===E.k&&(<div data-acc-ve-panel={E.k} style={{padding:"12px 14px",borderBottom:"1px solid "+B.grey1,background:"#fffdf5"}}>
+          <div style={{fontWeight:800,color:B.navy,fontSize:13.5}}>👁 Qué ve {E.nombre} en su portal · por desarrollo</div>
+          <div style={{fontSize:11.5,color:B.grey4,margin:"2px 0 8px"}}>Verde = lo ve. Se guarda al instante y aplica a todas sus personas. Es el mismo dato que el botón “Desarrollador · Sí/No” de Intelligence. La presentación siempre se ve.</div>
+          {rcVis===null?<div style={{fontSize:12,color:B.grey4}}>Cargando…</div>:<div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",fontSize:12.5}}>
+            <thead><tr><th style={{...th,textAlign:"left"}}>Desarrollo</th>{ACC_SECS.filter(x=>ACC_BLOQ[x[0]]).map(x=><th key={x[0]} style={th} title={x[2]}>{x[1]}</th>)}</tr></thead>
+            <tbody>{E.desarrollos.map(d=>{ const u=accVeUnion([d],rcVis); return (<tr key={d}><td style={{...td,fontWeight:700,color:B.navy}}>{d}</td>
+              {ACC_SECS.filter(x=>ACC_BLOQ[x[0]]).map(x=>{ const on=!!u[x[0]], bz=busy===("ve-"+String(d).trim().toLowerCase()+"-"+x[0]); return (<td key={x[0]} style={{...td,textAlign:"center"}}>
+                <button data-acc-ve-toggle={d+"|"+x[0]} disabled={bz} onClick={()=>setVeDesa(d,x[0],!on)} title={(on?"Lo ve · clic para ocultar":"No lo ve · clic para mostrar")+" · "+x[2]}
+                  style={{minWidth:44,padding:"4px 10px",borderRadius:999,border:"1px solid "+(on?"#15803d":B.grey2),background:on?"#dcfce7":"#fff",color:on?"#166534":B.grey4,fontWeight:800,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{bz?"…":(on?"Sí":"No")}</button></td>); })}</tr>); })}</tbody></table></div>}
+        </div>)}
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}>
           <thead><tr><th style={th}>Persona</th><th style={th}>Desarrollos</th><th style={th}>Estado</th><th style={th}>Entradas (30 días)</th><th style={th}>Última vez</th><th style={th}></th></tr></thead>
           <tbody>{E.personas.map(g=>{ const c=String(g.correo||"").toLowerCase(), vv=accVeUnion((g.filas||[]).filter(r=>r.estado==="activo").map(r=>r.desarrollo),rcVis); return (<React.Fragment key={g.correo}><tr>
@@ -6170,6 +6215,7 @@ function ViewAccesos({ onToast }){
               {g.est==="activo"&&<button data-acc-mandar={c} style={{...btn(cartaDe===c?true:false),marginLeft:6}} onClick={()=>setCartaDe(cartaDe===c?"":c)} title="Liga de Intelligence + carta sencilla de cómo funciona ahora">📨 Mandar liga</button>}
               {g.est==="activo"&&<button disabled={busy==="ver-"+c} style={{...btn(false),marginLeft:6}} onClick={()=>verComo(g)} title="Abre Intelligence como esta persona (úsalo en ventana de incógnito)">👁 Ver como</button>}
               {(g.est==="invitado"||g.est==="por_autorizar")&&<button disabled={busy===g.correo} style={{...btn(false),marginLeft:6}} onClick={()=>reinvitar(g)}>Reenviar liga</button>}
+              <button data-acc-editar-des={c} disabled={busy==="invitar"} style={{...btn(false),marginLeft:6}} onClick={()=>setInv({correo:g.correo,nombre:g.nombre||"",empresa:g.empresa||"",ids:g.filas.filter(r=>r.estado!=="suspendido").map(r=>r.desarrollo_id),bq:"",existente:true})} title="Agregar o quitar desarrollos a esta persona">✏️ Desarrollos</button>
               <button data-vip-abrir={c} style={{...btn("gold"),marginLeft:6}} onClick={()=>setVip({correo:g.correo,nombre:g.nombre||"",empresa:g.empresa||"",ids:g.filas.map(r=>r.desarrollo_id)})} title="Carta de invitación con logos, por correo (Resend)">⭐ Invitación VIP</button>
               <button disabled={busy==="del-"+c} style={{...btn(false),marginLeft:6,color:B.red}} onClick={()=>eliminarDev(g)} title="Quita sus accesos a todos sus desarrollos">Quitar</button>
             </td></tr>
