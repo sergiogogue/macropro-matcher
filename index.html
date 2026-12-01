@@ -5288,6 +5288,7 @@ function accUsoDe(evs){ const ahora=Date.now(), L=evs||[], d30=L.filter(e=>ahora
   return { entradas, dias, sem, ult, ultVio, total:L.length }; }
 // 👁 Qué ve el desarrollador: lo decide INTELLIGENCE por desarrollo (Reporte Comercial · "Desarrollador · Sí/No").
 // Mismo mapa que supabase/dev_visibilidad_manda_intelligence_2026-11-21.sql (intel_dev_bloques).
+const ACC_ETAPAS=[["contactado","Contactado"],["cita","Cita"],["visita","Visita"],["interesado","Interesado"],["oferta","Carta oferta"],["apartado","Apartado"]];
 const ACC_BLOQ={metas:["s-result"],inventario:["s-inv"],interesados:["s-embudo"],capdo:["rc-capdo","s-motor"],foda:["s-foda"],radar:["s-ic"]};
 function accVeUnion(desarrollos, rc){ const out={presentacion:true}; const L=Array.isArray(rc)?rc:[]; const ds=(desarrollos||[]).map(d=>String(d||"").trim().toLowerCase()).filter(Boolean);
   Object.keys(ACC_BLOQ).forEach(k=>{ out[k]=L.some(v=>v&&v.desarrollador&&ACC_BLOQ[k].includes(v.seccion)&&ds.includes(String(v.desarrollo||"").trim().toLowerCase())); }); return out; }
@@ -5816,6 +5817,73 @@ function accCartaTexto(g, vv){
     +"Seguiremos agregando mejoras y te avisaremos cuando haya algo nuevo. Cualquier duda o sugerencia, aquí estamos.\n\n"
     +"— Equipo Macrolotes de Grupo Guía";
 }
+// 📨 MANDAR ACCESO (Dirección 1-dic, mockup aprobado): ventana completa, sin scroll. Izquierda = lo que recibe (sus desarrollos
+// de Accesos, lo que verá según Intelligence "Desarrollador · Sí/No", prospectos desde, cómo entra y su uso). Derecha = el mensaje
+// tal como le llega (vista previa con negritas y viñetas, o editar texto). Abajo: WhatsApp, correo, copiar liga, copiar mensaje.
+function accCartaHtml(t){ const esc=(x)=>String(x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+  const fmt=(l)=>esc(l).replace(/\*([^*\n]+)\*/g,"<b>$1</b>").replace(/(https?:\/\/[^\s]+)/g,'<a href="$1" target="_blank" rel="noopener noreferrer" style="color:#0b1f33;font-weight:700">$1</a>');
+  const vin=(x)=>/^\s*[•\-]\s+/.test(x);
+  // Línea por línea: viñetas seguidas = lista (el título antes de ":" en negritas); lo demás = párrafos.
+  return String(t||"").replace(/\r/g,"").split(/\n{2,}/).map(b=>{ const L=b.split("\n").filter(x=>x.trim()); let h="", lista=[], par=[];
+    const cierraP=()=>{ if(par.length){ h+='<p style="margin:0 0 8px">'+par.map(fmt).join("<br>")+"</p>"; par=[]; } };
+    const cierraL=()=>{ if(lista.length){ h+='<ul style="margin:0 0 10px;padding-left:18px">'+lista.map(x=>{ const y=x.replace(/^\s*[•\-]\s+/,""), i=y.indexOf(":"); return '<li style="margin:2px 0">'+(i>0&&i<40?"<b>"+fmt(y.slice(0,i))+":</b>"+fmt(y.slice(i+1)):fmt(y))+"</li>"; }).join("")+"</ul>"; lista=[]; } };
+    L.forEach(x=>{ if(vin(x)){ cierraP(); lista.push(x); } else { cierraL(); par.push(x); } }); cierraP(); cierraL(); return h; }).join(""); }
+function AccCartaModal({ g, vv, uso, desde, accDir, busy, onNuevaPass, onVerComo, onVip, onCerrar, onToast }){
+  const [txt,setTxt]=useState(()=>accCartaTexto(g,vv)); const [tab,setTab]=useState("prev");
+  const toast=onToast||(()=>{}); const url=LANDING_URL+"/intelligence.html"; const c=String(g.correo||"").toLowerCase();
+  React.useEffect(()=>{ const k=(e)=>{ if(e.key==="Escape") onCerrar(); }; window.addEventListener("keydown",k); return ()=>window.removeEventListener("keydown",k); },[]);
+  const des=(g.filas||[]).filter(r=>r.estado==="activo").map(r=>r.desarrollo).filter(Boolean);
+  const ini=String(g.empresa||g.nombre||"?").trim().slice(0,2).toUpperCase(); const U=uso||{entradas:0};
+  const copiar=(t,m)=>{ try{ navigator.clipboard.writeText(t).then(()=>toast(m)); }catch(e){ toast("No se pudo copiar."); } };
+  const lab={fontSize:11,fontWeight:800,color:B.grey4,textTransform:"uppercase",letterSpacing:1,margin:"0 0 7px"};
+  const b0={borderRadius:10,padding:"10px 16px",fontWeight:800,fontSize:13.5,border:"1px solid "+B.grey2,background:"#fff",color:B.navy,cursor:"pointer",fontFamily:"inherit",textDecoration:"none",display:"inline-block"};
+  const mini={...b0,padding:"5px 10px",fontSize:12,borderRadius:8};
+  const pass=accDir&&String(accDir.correo||"").toLowerCase()===c?accDir:null;
+  return (<div data-acc-carta-modal={c} onClick={e=>{ if(e.target===e.currentTarget) onCerrar(); }} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(11,31,51,.55)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+    <div style={{background:"#fff",borderRadius:18,width:"min(1120px,100%)",maxHeight:"calc(100vh - 32px)",display:"flex",flexDirection:"column",boxShadow:"0 24px 70px rgba(0,0,0,.35)",overflow:"hidden"}}>
+      <div style={{display:"flex",alignItems:"center",gap:14,padding:"16px 22px",borderBottom:"1px solid "+B.grey1}}>
+        <div style={{width:44,height:44,borderRadius:12,background:B.navy,color:B.gold,display:"grid",placeItems:"center",fontWeight:800}}>{ini}</div>
+        <div style={{minWidth:0}}><div style={{fontFamily:"'Playfair Display',serif",fontSize:21,fontWeight:800,color:B.navy}}>📨 Mandar acceso a Intelligence</div>
+          <div style={{fontSize:13,color:B.grey4,marginTop:2}}><b style={{color:B.navy}}>{g.nombre||c}</b> · {c}{g.empresa?" · "+g.empresa:""}
+            <span style={{display:"inline-block",fontSize:11,fontWeight:800,borderRadius:999,padding:"2px 9px",marginLeft:6,background:g.est==="activo"?"#dcfce7":"#fef3c7",color:g.est==="activo"?"#166534":"#92400e"}}>{g.est==="activo"?"Activo":"Sin activar"}</span>
+            {U.entradas>0?null:<span style={{display:"inline-block",fontSize:11,fontWeight:800,borderRadius:999,padding:"2px 9px",marginLeft:6,background:"#fdecea",color:B.red}}>No ha entrado</span>}</div></div>
+        <button data-acc-carta-cerrar aria-label="Cerrar" onClick={onCerrar} style={{marginLeft:"auto",width:38,height:38,borderRadius:10,border:"none",background:"#f1f5f9",fontSize:18,color:B.navy,cursor:"pointer"}}>✕</button></div>
+      <div style={{display:"grid",gridTemplateColumns:"minmax(300px,380px) 1fr",minHeight:0,flex:1,overflow:"auto"}}>
+        <div style={{padding:"16px 20px",background:"#f8fafc",borderRight:"1px solid "+B.grey1}}>
+          <div style={{marginBottom:14}}><div style={lab}>Desarrollos que ve</div>
+            {des.length?des.map(d=><span key={d} style={{display:"inline-block",background:B.navy,color:"#fff",borderRadius:999,padding:"5px 12px",fontSize:13,fontWeight:700,margin:"0 5px 5px 0"}}>{d}</span>):<span style={{fontSize:13,color:B.grey4}}>Ninguno activo</span>}
+            <div style={{fontSize:11.5,color:B.grey4,marginTop:4}}>Se cambia con “✏️ Cambiar” en su renglón.</div></div>
+          <div style={{marginBottom:14}}><div style={lab}>Lo que verá en su portal</div>
+            <div data-acc-carta-ve style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"5px 10px",fontSize:13}}>{ACC_SECS.map(x=>{ const on=!!(vv&&vv[x[0]]); return <span key={x[0]} style={{color:on?"#1f2937":"#9aa3af"}}><b style={{color:on?"#166534":"#cbd5e1"}}>{on?"✓":"✕"}</b> {x[1]}</span>; })}</div>
+            <div style={{fontSize:11.5,color:B.grey4,marginTop:6}}>Lo decides en Intelligence (botón “Desarrollador · Sí/No”). Prospectos desde: <b>{desde}</b>.</div></div>
+          <div style={{marginBottom:14}}><div style={lab}>Cómo entra</div>
+            <div style={{background:"#fff",border:"1px solid "+B.grey1,borderRadius:12,padding:"11px 12px",fontSize:13}}>Con <b>su correo</b> y <b>su contraseña</b>. La liga no vence.
+              <div style={{fontFamily:"monospace",fontSize:12,background:"#f1f5f9",borderRadius:7,padding:"6px 8px",margin:"6px 0",color:B.navy,wordBreak:"break-all"}}>{url.replace(/^https?:\/\//,"")}</div>
+              {pass&&<div data-acc-carta-pass style={{background:"#f0fdf4",border:"1px solid #86efac",borderRadius:8,padding:"7px 9px",margin:"0 0 7px",fontSize:12.5}}>Contraseña nueva: <b style={{fontFamily:"monospace"}}>{pass.password}</b> <button onClick={()=>copiar(pass.password,"Contraseña copiada.")} style={{...mini,padding:"2px 8px",marginLeft:4}}>Copiar</button><div style={{fontSize:11,color:"#166534",marginTop:3}}>Cópiala ahora: no se vuelve a mostrar.</div></div>}
+              <button data-acc-carta-pass-btn disabled={busy==="dir-"+c} onClick={()=>onNuevaPass(g)} style={mini}>🔑 {busy==="dir-"+c?"Generando…":"Nueva contraseña"}</button>{" "}
+              {g.est==="activo"&&<button disabled={busy==="ver-"+c} onClick={()=>onVerComo(g)} style={mini}>👁 Ver su portal</button>}</div></div>
+          <div><div style={lab}>Uso</div><div style={{display:"flex",gap:8}}>
+            <div style={{flex:1,background:"#fff",border:"1px solid "+B.grey1,borderRadius:10,padding:9,textAlign:"center"}}><b style={{display:"block",fontSize:20,color:U.entradas?B.navy:B.red}}>{U.entradas||0}</b><small style={{fontSize:11,color:B.grey4}}>entradas en 30 días</small></div>
+            <div style={{flex:1,background:"#fff",border:"1px solid "+B.grey1,borderRadius:10,padding:9,textAlign:"center"}}><b style={{display:"block",fontSize:U.ult?14:20,color:B.navy,minHeight:24}}>{U.ult?accFechaCorta(U.ult.creado_at):"—"}</b><small style={{fontSize:11,color:B.grey4}}>última vez</small></div></div></div>
+        </div>
+        <div style={{padding:"16px 22px",display:"flex",flexDirection:"column",minHeight:0}}>
+          <div style={{display:"flex",gap:6,marginBottom:10,alignItems:"center"}}>
+            {[["prev","👁 Vista previa"],["edit","✏️ Editar texto"]].map(([k,t])=><button key={k} data-acc-carta-tab={k} onClick={()=>setTab(k)} style={{padding:"6px 12px",borderRadius:999,fontSize:12.5,fontWeight:800,border:"1px solid "+(tab===k?B.navy:B.grey2),background:tab===k?B.navy:"#fff",color:tab===k?"#fff":B.navy,cursor:"pointer",fontFamily:"inherit"}}>{t}</button>)}
+            <span style={{marginLeft:"auto",fontSize:12,color:B.grey4}}>Así le llega por WhatsApp o correo</span></div>
+          {tab==="prev"
+            ?<div data-acc-carta-prev style={{flex:1,border:"1px solid "+B.grey1,borderRadius:14,padding:"16px 18px",background:"#fcfcfd",fontSize:13.5,lineHeight:1.55,overflow:"auto"}} dangerouslySetInnerHTML={{__html:accCartaHtml(txt)}}/>
+            :<textarea data-acc-carta-texto value={txt} onChange={e=>setTxt(e.target.value)} style={{flex:1,minHeight:320,border:"1px solid "+B.grey2,borderRadius:14,padding:"14px 16px",fontSize:13.5,lineHeight:1.55,fontFamily:"inherit",resize:"vertical"}}/>}
+          <div style={{fontSize:11.5,color:B.grey4,marginTop:6}}>Tip: *texto* sale en negritas y las líneas que empiezan con • salen como lista.</div>
+        </div>
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",padding:"12px 22px",borderTop:"1px solid "+B.grey1,background:"#f8fafc"}}>
+        <a data-acc-carta-wa href={"https://wa.me/?text="+encodeURIComponent(txt)} target="_blank" rel="noopener noreferrer" style={{...b0,background:"#22c55e",borderColor:"#22c55e",color:"#fff"}}>WhatsApp</a>
+        <a data-acc-carta-mail href={"mailto:"+encodeURIComponent(c)+"?subject="+encodeURIComponent("Tu acceso a Intelligence · Grupo Guía Macrolotes")+"&body="+encodeURIComponent(txt.replace(/\*/g,""))} style={{...b0,background:"#2563eb",borderColor:"#2563eb",color:"#fff"}}>✉️ Enviar por correo</a>
+        <button onClick={()=>copiar(url,"¡Liga copiada!")} style={b0}>🔗 Copiar liga</button>
+        <button data-acc-carta-copiar onClick={()=>copiar(txt,"Mensaje copiado.")} style={b0}>📋 Copiar mensaje</button>
+        <span style={{marginLeft:"auto",fontSize:12.5,color:B.grey4}}>¿Algo más formal? <button onClick={onVip} style={{border:"none",background:"none",padding:0,color:"#8a6d1e",fontWeight:800,cursor:"pointer",fontFamily:"inherit",fontSize:12.5}}>⭐ Invitación VIP</button> (correo con logos y registro de apertura)</span>
+      </div>
+    </div></div>); }
 function AccCarta({ g, vv, onCerrar, onToast }){
   const [txt,setTxt]=useState(()=>accCartaTexto(g,vv));
   const url=LANDING_URL+"/intelligence.html";
@@ -5935,7 +6003,8 @@ function ViewAccesos({ onToast }){
   const [inv,setInv]=useState(null);                // formulario de invitación abierto
   const [ligaDev,setLigaDev]=useState(null), [ligaDue,setLigaDue]=useState(null), [genDue,setGenDue]=useState(null);
   React.useEffect(()=>{ if(!(inv&&inv.existente)) return; const k=(e)=>{ if(e.key==="Escape"&&busy!=="invitar") setInv(null); }; window.addEventListener("keydown",k); return ()=>window.removeEventListener("keydown",k); },[inv&&inv.existente,busy]);
-  const [cartaDe,setCartaDe]=useState("");          // correo de la persona con "📨 Mandar liga" abierto
+  const [cartaDe,setCartaDe]=useState("");
+  const [devMin,setDevMin]=useState(null);         // 🚦 prospectos desde (app_config.dev_etapa_minima; se decide en Intelligence)          // correo de la persona con "📨 Mandar liga" abierto
   const [vip,setVip]=useState(null);                // ⭐ Invitación VIP abierta: {correo, nombre, empresa, ids}
   const [rcVis,setRcVis]=useState(null);           // 👁 lo que decide Intelligence (rc_secciones_vis), solo lectura
   const [usoEv,setUsoEv]=useState(null), [usoErr,setUsoErr]=useState(""), [histDe,setHistDe]=useState(""), [histN,setHistN]=useState(30);   // 📊 uso de accesos
@@ -5951,6 +6020,7 @@ function ViewAccesos({ onToast }){
     const ws=XLSX.utils.json_to_sheet(filas), wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Uso de accesos"); XLSX.writeFile(wb,"Uso-accesos-desarrolladores-"+new Date().toISOString().slice(0,10)+".xlsx"); };
   const cargarDevs=async()=>{ const sbc=window.sb; if(!sbc) return; setErrD(""); cargarUso();
     try{ const r=await sbc.from("rc_secciones_vis").select("desarrollo,seccion,desarrollador").limit(20000); if(!r.error) setRcVis(r.data||[]); }catch(e){}
+    try{ const r=await sbc.rpc("app_config_get",{p_clave:"dev_etapa_minima"}); setDevMin((r&&!r.error&&r.data&&typeof r.data==="object")?r.data:{_todos:"visita"}); }catch(e){ setDevMin({_todos:"visita"}); }
     try{ const [a,b,c]=await Promise.all([sbc.rpc("landing_desarrolladores_admin"),sbc.rpc("landing_desarrollos_cat"),sbc.rpc("landing_invitaciones_admin")]);
       if(a.error) throw a.error; setRows(a.data||[]); setCat((b&&!b.error&&b.data)||[]); setInvs((c&&!c.error&&c.data)||[]); }
     catch(e){ setRows([]); setErrD(String((e&&e.message)||e)); }
@@ -6147,12 +6217,16 @@ function ViewAccesos({ onToast }){
         <div><div style={{fontFamily:"'Playfair Display',serif",fontSize:21,fontWeight:800,color:B.navy}}>Desarrolladores</div><div style={{fontSize:12.5,color:B.grey4}}>Primero se decide por desarrollador (qué ve y quién de su equipo entra); cada persona entra a Intelligence con su correo y solo ve los desarrollos asignados.</div></div>
         <button style={btn(true)} onClick={()=>setInv({correo:"",nombre:"",empresa:"",ids:[],bq:""})}>＋ Invitar persona</button>
         <button data-vip-abrir-nuevo style={{...btn("gold"),marginLeft:6}} onClick={()=>setVip({})}>⭐ Enviar Invitación VIP</button>
+        {cartaDe&&(()=>{ const g=(grupos||[]).find(x=>String(x.correo||"").toLowerCase()===cartaDe); if(!g) return null;
+          const desA=(g.filas||[]).filter(r=>r.estado==="activo").map(r=>r.desarrollo); const M=devMin||{}; const et=(desA.length===1&&M[String(desA[0]).trim().toLowerCase()])||M._todos||"visita";
+          return <AccCartaModal key={cartaDe} g={g} vv={accVeUnion(desA,rcVis)} uso={usoEv?accUsoDe(usoEv[cartaDe]):null} desde={(ACC_ETAPAS.find(x=>x[0]===et)||["","Visita"])[1]} accDir={accDir} busy={busy}
+            onNuevaPass={accesoDirecto} onVerComo={verComo} onVip={()=>{ setCartaDe(""); setVip({correo:g.correo,nombre:g.nombre||"",empresa:g.empresa||"",ids:g.filas.map(r=>r.desarrollo_id)}); }} onCerrar={()=>setCartaDe("")} onToast={toast}/>; })()}
         {vip&&<InvitacionVIP key={vip.correo||"nuevo"} preset={vip} onToast={toast} onClose={(hecho)=>{ setVip(null); if(hecho) cargarDevs(); }}/>}
       </div>
       {errD&&<div style={{marginTop:10,color:B.red,fontSize:12.5}}>No se pudo leer la lista: {errD}</div>}
       <div data-acc-nota-intel style={{marginTop:8,fontSize:12,color:B.grey4}}>👁 <b style={{color:B.navy}}>Qué ve cada desarrollo se decide en Intelligence</b> → Reporte Comercial, con el botón <b>"Desarrollador · Sí/No"</b> de cada bloque (y 📤 Publicar). Aquí solo se ve el resumen.</div>
       {ligaDev&&<AccLiga titulo={"Invitación para "+ligaDev.correo} url={ligaDev.url} mensaje={"Hola, te damos acceso a Intelligence de Grupo Guía Macrolotes para ver tus desarrollos. Activa tu cuenta aquí:"} onCerrar={()=>setLigaDev(null)}/>}
-      {accDir&&(<div style={{margin:"10px 0 14px",padding:"12px 14px",border:"1px solid #86efac",background:"#f0fdf4",borderRadius:12}}>
+      {accDir&&!(cartaDe&&cartaDe===String(accDir.correo||"").toLowerCase())&&(<div style={{margin:"10px 0 14px",padding:"12px 14px",border:"1px solid #86efac",background:"#f0fdf4",borderRadius:12}}>
         <div style={{fontSize:11,fontWeight:800,letterSpacing:1.2,textTransform:"uppercase",color:"#166534"}}>Acceso directo listo · {accDir.correo}</div>
         <div style={{fontSize:13.5,marginTop:6}}>Entra en <b>{LANDING_URL}/intelligence.html</b> · Correo: <b>{accDir.correo}</b> · Contraseña: <b style={{fontFamily:"monospace"}}>{accDir.password}</b></div>
         <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:8}}>
@@ -6229,7 +6303,6 @@ function ViewAccesos({ onToast }){
               </div>
               {L.length>histN&&<button onClick={()=>setHistN(n=>n+50)} style={{marginTop:8,border:"1.5px solid "+B.grey2,background:"#fff",borderRadius:8,padding:"5px 11px",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Ver más</button>}
             </div>); })()}</td></tr>)}
-            {cartaDe===c&&(<tr><td colSpan={6} style={{padding:"0 10px 12px"}}><AccCarta key={c} g={g} vv={vv} onCerrar={()=>setCartaDe("")} onToast={toast}/></td></tr>)}
           </React.Fragment>); })}</tbody></table></div>
       </div>); })}
       {invsPend.length>0&&(<div style={{marginTop:14}}><div style={{fontSize:11.5,fontWeight:800,color:B.grey4,textTransform:"uppercase",letterSpacing:1}}>Ligas de invitación vigentes sin usar ({invsPend.length})</div>
