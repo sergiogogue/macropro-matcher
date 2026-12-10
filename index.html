@@ -5535,6 +5535,89 @@ function SemaforoIABloque({ capId, onToast }){
       </div></div>}
   </div>);
 }
+// 🚀 SUBIR A INVENTARIO Y PUBLICAR EN LANDING (Dirección 9-dic-2026). Todo lo pesado lo hace la Landing
+// (función captacion-publicar): MacroPro solo pide el estado, lanza la revisión, muestra los pasos y confirma.
+//   A · datos tomados · B · auditoría con etiquetas [A] verificado · [B] estimación · [D] sin dato · C · JSON del lote
+//   D/E · ficha con el formato de siempre en macrolotes.grupoguia.mx/f/corretaje/<clave> · F · "Listo para vender".
+// El precio lo registra la función oficial del MacroCotizador (admin_set_precio_lote) con el de la captación.
+const PUB_ETQ={A:["A","#0f6b3f","#dcfce7"],B:["B","#1d4ed8","#dbeafe"],D:["D","#64748b","#f1f5f9"]};
+function PublicarLandingCap({ capId, onToast, onPublicado }){
+  const toast=onToast||(()=>{});
+  const [st,setSt]=useState(null); const [ver,setVer]=useState(0); const [busy,setBusy]=useState("");
+  const [aj,setAj]=useState(null); const [hecho,setHecho]=useState(null); const [err,setErr]=useState("");
+  React.useEffect(()=>{ let vivo=true; let t=null; if(!capId||!window.sb) return;
+    const leer=(n)=>mpLandingPost("captacion-publicar",{capId,accion:"estado"}).then(o=>{ if(!vivo) return; setSt(o); setErr("");
+      if(o.pub&&o.pub.estado==="preparando"&&n<60) t=setTimeout(()=>leer(n+1),4000); }).catch(e=>{ if(vivo) setErr(e.message||"No se pudo consultar"); });
+    leer(0); return ()=>{ vivo=false; if(t) clearTimeout(t); }; },[capId,ver]);
+  const prop=st&&st.pub&&st.pub.propuesta;
+  React.useEffect(()=>{ if(!prop||!st||st.pub.estado!=="listo") return; const L=prop.lote||{}, M=prop.meta||{};
+    setAj({nombre:L.nombre_terreno||"",clave:L.uso_suelo||"",cos:L.cos==null?"":String(L.cos),cus:L.cus==null?"":String(L.cus),viv_max:L.viv_max==null?"":String(L.viv_max),fortaleza:L.fortaleza||"",portada_url:M.portada_url||""}); },[st&&st.pub&&st.pub.actualizado_at]);
+  const blk={border:"1.5px solid "+B.navy,borderRadius:11,padding:"11px 13px",background:"#f8fafc",marginTop:10};
+  const bt=(bg,fg,brd,off)=>({padding:"9px 14px",borderRadius:8,border:brd?("1.5px solid "+brd):"none",background:off?"#e2e8f0":bg,color:off?"#64748b":fg,fontSize:12.5,fontWeight:800,cursor:off?"not-allowed":(busy?"wait":"pointer"),fontFamily:"inherit"});
+  const inp={width:"100%",boxSizing:"border-box",padding:"7px 9px",borderRadius:8,border:"1px solid #cbd5e1",fontSize:12.5,fontFamily:"inherit",color:B.navy,background:"#fff"};
+  const lb={fontSize:10,fontWeight:800,color:B.grey4,textTransform:"uppercase",letterSpacing:.5,display:"block",marginBottom:3};
+  const titulo=<div style={{fontSize:12,fontWeight:900,textTransform:"uppercase",letterSpacing:.6,color:B.navy,marginBottom:7}}>🚀 Subir a Inventario y Publicar en Landing</div>;
+  const preparar=async()=>{ setBusy("prep"); setHecho(null); try{ await mpLandingPost("captacion-publicar",{capId,accion:"preparar"}); toast("🔎 Revisando documentos y KMZ…"); setVer(v=>v+1); }catch(e){ toast("⚠ "+e.message); } setBusy(""); };
+  const publicar=async()=>{
+    const pr=st&&st.precio; const nom=(aj&&aj.nombre)||"el terreno";
+    if(!window.confirm("¿PUBLICAR "+nom+" en la Landing?\n\n• Entra al inventario como corretaje ("+((prop&&prop.lote&&prop.lote.id)||"cr_###")+")\n• Precio: "+(pr?("$"+Math.round(pr.precio_m2).toLocaleString("es-MX")+"/m² · total $"+Math.round(pr.precio_total).toLocaleString("es-MX")):"—")+" (lo registra el MacroCotizador)\n• La ficha queda pública y la captación pasa a En inventario")) return;
+    setBusy("pub");
+    try{ const o=await mpLandingPost("captacion-publicar",{capId,accion:"publicar",ajustes:aj||{}}); setHecho(o);
+      toast("✅ "+(o.nombre||"Terreno")+" publicado en Landing. Listo para vender."+(o.precioOk?"":" ⚠ Falta registrar el precio en el MacroCotizador."));
+      try{ onPublicado&&onPublicado(o); }catch(e2){} setVer(v=>v+1);
+    }catch(e){ toast("⚠ "+e.message); } setBusy(""); };
+  if(err&&!st) return (<div data-publicar-landing style={blk}>{titulo}<div style={{fontSize:12,color:"#b45309"}}>⚠ {err} <a onClick={()=>setVer(v=>v+1)} style={{cursor:"pointer",color:"#1d4ed8",fontWeight:800}}>Reintentar</a></div></div>);
+  if(!st) return (<div data-publicar-landing style={blk}>{titulo}<div style={{fontSize:12,color:B.grey4}}>Revisando si ya se puede publicar…</div></div>);
+  const pub=st.pub, fin=hecho||(st.publicada&&pub&&pub.estado==="publicado"?{url:st.publicada.url,loteId:st.publicada.loteId,nombre:(pub.propuesta&&pub.propuesta.lote&&pub.propuesta.lote.nombre_terreno)||""}:null);
+  const etq=(e)=>{ const x=PUB_ETQ[e]||PUB_ETQ.D; return <span title={e==="A"?"Verificado en documento":e==="B"?"Estimación con método":"Sin dato"} style={{display:"inline-block",minWidth:18,textAlign:"center",fontSize:10,fontWeight:900,color:x[1],background:x[2],border:"1px solid "+x[1],borderRadius:5,padding:"0 4px",marginRight:6}}>{x[0]}</span>; };
+  // F · publicado
+  if(fin) return (<div data-publicar-landing data-publicar-estado="publicado" style={{...blk,borderColor:"#15803d",background:"#f0fdf4"}}>{titulo}
+    <div style={{fontSize:14,fontWeight:900,color:"#15803d",marginBottom:4}}>✅ {fin.nombre||"Terreno"} publicado en Landing. Listo para vender.</div>
+    <div style={{fontSize:12,color:B.grey5,marginBottom:8}}>Clave <b>{fin.loteId}</b> · <a href={fin.url} target="_blank" rel="noopener noreferrer" style={{color:"#1d4ed8",fontWeight:800}}>Ver ficha ↗</a>{hecho&&hecho.precioOk===false?<span style={{color:"#b45309",fontWeight:800}}> · ⚠ El precio no se registró: {hecho.precioError||"revísalo en el MacroCotizador"}</span>:null}{hecho&&hecho.etapaOk===false?<span style={{color:"#b45309",fontWeight:700}}> · La etapa no cambió a En inventario (la frenó el wizard).</span>:null}</div>
+    <ShareButtons chico url={fin.url} mensaje={"Te comparto la ficha técnica de "+(fin.nombre||"este terreno")+": "+fin.url} asunto={"Ficha técnica · "+(fin.nombre||"Terreno")} onToast={toast} etiqueta="Compartir ficha"/>
+    {st.puede&&<div style={{marginTop:8}}><button data-publicar-actualizar disabled={!!busy||st.faltan.length>0} onClick={preparar} style={bt("#fff",B.navy,B.navy,!!busy||st.faltan.length>0)}>{busy==="prep"?"…":"🔄 Volver a revisar y actualizar la ficha"}</button></div>}
+  </div>);
+  // Bloqueado
+  if(st.faltan.length) return (<div data-publicar-landing data-publicar-estado="bloqueado" style={blk}>{titulo}
+    <button disabled style={bt(B.navy,B.gold,null,true)}>🔒 Subir a Inventario y Publicar en Landing</button>
+    <div data-publicar-faltan style={{fontSize:12,color:"#b45309",fontWeight:700,marginTop:6}}>Falta: {st.faltan.join(" · ")}</div></div>);
+  if(!st.puede) return (<div data-publicar-landing data-publicar-estado="sin-permiso" style={blk}>{titulo}<div style={{fontSize:12,color:B.grey5}}>✅ El expediente está completo. Solo Dirección puede publicar en la Landing.</div></div>);
+  // Preparando (B en segundo plano)
+  if(pub&&pub.estado==="preparando") return (<div data-publicar-landing data-publicar-estado="preparando" style={blk}>{titulo}
+    <div style={{fontSize:12.5,color:B.navy,lineHeight:1.6}}>✅ A · Datos de la captación tomados<br/>⏳ B · La IA está leyendo el certificado de uso de suelo y el KMZ (≈1 min)…</div></div>);
+  // Sin revisión (o con error): botón principal
+  if(!pub||pub.estado==="error"||!prop) return (<div data-publicar-landing data-publicar-estado="listo-para-revisar" style={blk}>{titulo}
+    {pub&&pub.estado==="error"&&<div style={{fontSize:12,color:"#b91c1c",fontWeight:700,marginBottom:6}}>⚠ La revisión anterior falló: {pub.error||"error"}</div>}
+    <button data-publicar-preparar disabled={!!busy} onClick={preparar} style={bt(B.navy,B.gold)}>{busy==="prep"?"Iniciando…":"🚀 Subir a Inventario y Publicar en Landing"}</button>
+    <div style={{fontSize:11,color:B.grey4,marginTop:5}}>Primero se revisan los documentos (certificado, KMZ, superficie, demanda) y tú confirmas antes de publicar.</div></div>);
+  // Revisión lista (A, B, C) → confirmar (D, E, F)
+  const L=prop.lote||{}, M=prop.meta||{}, a=aj||{}; const set=(k)=>(e)=>setAj(p=>({...(p||{}),[k]:e.target.value}));
+  return (<div data-publicar-landing data-publicar-estado="revision" style={blk}>{titulo}
+    <div style={{fontSize:12,fontWeight:800,color:B.navy,marginBottom:3}}>✅ A · Datos tomados</div>
+    <div style={{fontSize:12,color:B.grey5,marginBottom:8}}>{[L.superficie_m2?(Number(L.superficie_m2).toLocaleString("es-MX")+" m²"):"", L.uso_suelo, L.cos!=null?("COS "+L.cos):"", L.cus!=null?("CUS "+L.cus):"", (M.fotos_urls||[]).length+" fotos", M.plano_url?"plano":"", M.kmz_url?"KMZ":"", L.ciudad].filter(Boolean).join(" · ")}</div>
+    <div style={{fontSize:12,fontWeight:800,color:B.navy,marginBottom:3}}>🔎 B · Auditoría</div>
+    <div data-publicar-auditoria style={{marginBottom:8}}>{(prop.auditoria||[]).map((x,i)=>(<div key={i} data-aud={x.clave} style={{display:"flex",alignItems:"flex-start",gap:4,fontSize:12,padding:"2px 0"}}>
+      <span>{x.nivel==="alerta"?"🔴":x.nivel==="aviso"?"🟡":"🟢"}</span>{etq(x.etq)}<span><b style={{color:B.navy}}>{x.titulo}:</b> {x.texto}</span></div>))}
+      {(prop.notas||[]).map((n,i)=>(<div key={"n"+i} style={{fontSize:11.5,color:"#b45309"}}>⚠ {n}</div>))}</div>
+    <details style={{marginBottom:8}}><summary style={{fontSize:12,fontWeight:800,color:B.navy,cursor:"pointer"}}>🧩 C · JSON del lote (clave provisional {L.id})</summary>
+      <pre data-publicar-json style={{fontSize:10.5,background:"#0b2545",color:"#e2e8f0",padding:8,borderRadius:8,maxHeight:220,overflow:"auto",whiteSpace:"pre-wrap"}}>{JSON.stringify({lote:L,ficha:M,auditoria:prop.auditoria},null,1)}</pre></details>
+    <div style={{fontSize:12,fontWeight:800,color:B.navy,marginBottom:5}}>✏️ D · Revisa la ficha (formato de siempre)</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:7,marginBottom:7}}>
+      <label><span style={lb}>Nombre</span><input data-aj="nombre" value={a.nombre||""} onChange={set("nombre")} style={inp}/></label>
+      <label><span style={lb}>Clave de uso</span><input data-aj="clave" value={a.clave||""} onChange={set("clave")} placeholder="ej. H2-U" style={inp}/></label>
+      <label><span style={lb}>COS</span><input data-aj="cos" value={a.cos||""} onChange={set("cos")} style={inp}/></label>
+      <label><span style={lb}>CUS</span><input data-aj="cus" value={a.cus||""} onChange={set("cus")} style={inp}/></label>
+      <label><span style={lb}>Viviendas máx.</span><input data-aj="viv_max" value={a.viv_max||""} onChange={set("viv_max")} style={inp}/></label>
+    </div>
+    <label><span style={lb}>Fortaleza (descripción de la ficha)</span><textarea data-aj="fortaleza" value={a.fortaleza||""} onChange={set("fortaleza")} style={{...inp,minHeight:70,resize:"vertical"}}/></label>
+    {(M.fotos_urls||[]).length>0&&<div style={{marginTop:7}}><span style={lb}>Portada (toca una foto)</span><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{M.fotos_urls.map(u=>(<img key={u} src={u} alt="" onClick={()=>setAj(p=>({...(p||{}),portada_url:u}))} style={{width:74,height:52,objectFit:"cover",borderRadius:6,cursor:"pointer",border:(a.portada_url===u?"3px solid "+B.gold:"1px solid #cbd5e1")}}/>))}</div></div>}
+    <div style={{fontSize:12,color:B.navy,margin:"8px 0",background:"#fffaf0",border:"1px solid "+B.gold,borderRadius:8,padding:"6px 9px"}}>💲 Precio: {st.precio?(<b>${Math.round(st.precio.precio_m2).toLocaleString("es-MX")}/m² · total ${Math.round(st.precio.precio_total).toLocaleString("es-MX")}</b>):"—"} <span style={{color:B.grey4}}>(de la captación; lo registra el MacroCotizador al publicar)</span></div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+      <button data-publicar-confirmar disabled={!!busy} onClick={publicar} style={bt(B.green,"#fff")}>{busy==="pub"?"Publicando…":"✅ E · Publicar en Landing"}</button>
+      <button data-publicar-releer disabled={!!busy} onClick={preparar} style={bt("#fff",B.navy,B.navy)}>{busy==="prep"?"…":"🔄 Volver a leer documentos"}</button>
+    </div>
+  </div>);
+}
 // 💰 Precio, m² y comisión de un terreno: lo que se CAPTURA en el terreno (Dirección 2026-11-27). Captación:
 // precio autorizado o, si no, el que pidió el dueño; superficie; % de comisión. Lote: precio_total y m².
 // Comisión total a cobrar = precio total × % de comisión. Es la comisión de GRUPO GUÍA (no la del asesor).
@@ -26441,6 +26524,16 @@ Respuesta: [respuesta exacta, conversacional]
                     <div style={{marginTop:10}}><span style={lbStyle}>Notas y seguimiento</span><textarea style={{...inStyle,minHeight:62,resize:"vertical"}} value={f.notas||""} onChange={e=>setF({notas:e.target.value})}/></div>
                   </div>
                   {f.loteInventarioId && <div style={{fontSize:11,fontWeight:700,color:"#15803d",background:"#dcfce7",borderRadius:8,padding:"8px 12px"}}>✓ Este terreno ya está publicado en el Inventario (Corretaje).</div>}
+                  {!esNueva && f.id && <PublicarLandingCap key={"pub-"+f.id} capId={f.id} onToast={toast} onPublicado={(o)=>{
+                    // Solo se actualiza lo LOCAL (sin re-subir la fila completa, para no pisar datos de la nube).
+                    const cambios={ publicadaLoteId:o.loteId, loteInventarioId:o.loteId, aprobadaPublicar:true, pipeline:(o.etapaOk===false?f.pipeline:"En inventario") };
+                    setF(cambios);
+                    setCaptaciones(prev=>{ const arr=(prev||[]).map(c=>c&&c.id===f.id?{...c,...cambios}:c); saveCaptaciones(arr); return arr; });
+                    const l=o.lote||{}; const lote={ id:o.loteId, nombre:l.nombre||o.nombre||"", desarrollo:"Corretaje", desarrollador:"Captación", tipo:"Corretaje",
+                      ciudad:l.ciudad||"", estado:l.estado||"", uso:l.uso||"", sup_m2:Number(l.superficie_m2)||0, precio_m2:Number(l.precio_m2)||0, precio_total:Number(l.precio_total)||0,
+                      status:"Disponible", asesor:l.asesor||"", fortaleza:l.fortaleza||"", maps:l.maps_url||"", comprador:"", origenCaptacion:f.id };
+                    setInventory(prev=>{ const arr=Array.isArray(prev)?[...prev]:[]; const k=loteKey(lote); const i=arr.findIndex(x=>loteKey(x)===k); if(i>=0) arr[i]={...arr[i],...lote}; else arr.unshift(lote); return arr; });
+                  }}/>}
                 </div>
                 <div style={{padding:"16px 26px",borderTop:"1px solid "+B.grey1,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
                   <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
