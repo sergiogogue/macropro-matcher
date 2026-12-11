@@ -73,6 +73,23 @@ const toasts = [];
   clic($('[data-acc-nombre="lvega@tya.com.mx"]')); await espera();
   clic([...window.document.querySelectorAll('[data-acc-des-modal] button')].find((b) => b.textContent === 'Cancelar')); await espera();
   ok(!$('[data-acc-des-modal]'), 'Cancelar cierra la ventana');
+  // 📨 Mandar acceso (ventana completa)
+  clic($('[data-acc-mandar="lvega@tya.com.mx"]')); await espera();
+  const M = $('[data-acc-carta-modal="lvega@tya.com.mx"]');
+  ok(!!M, 'Mandar liga abre una VENTANA completa');
+  ok(M && ['Capital Sur', 'GRANVALLE', 'Kulkana'].every((d) => M.textContent.includes(d)) && !/Punto Sur/.test(M.querySelector('div').textContent.split('Lo que verá')[0] || ''), 'Desarrollos que ve = los activos (sin el suspendido)');
+  const ve = $('[data-acc-carta-ve]').textContent;
+  ok(/✓ Metas y ventas/.test(ve) && /✓ Inventario/.test(ve) && /✕ FODA|✓ FODA/.test(ve), 'Lo que verá sale de Intelligence (palomitas y tachas)');
+  ok(/Prospectos desde: Visita/.test(M.textContent), 'Muestra "Prospectos desde: Visita"');
+  ok(/<b>Intelligence<\/b>/.test($('[data-acc-carta-prev]').innerHTML) && $('[data-acc-carta-prev] ul'), 'Vista previa con negritas y viñetas');
+  if (process.env.DUMP2) fs.writeFileSync(process.env.DUMP2, '<!doctype html><meta charset=utf-8><body style="margin:0;font-family:Arial,sans-serif;background:#eef2f6;min-height:100vh">' + $('[data-acc-carta-modal]').outerHTML + '</body>');
+  clic($('[data-acc-carta-tab="edit"]')); await espera();
+  ok(!!$('[data-acc-carta-texto]'), 'Pestaña Editar texto muestra el texto');
+  ok(/wa\.me\/\?text=/.test($('[data-acc-carta-wa]').href) && /^mailto:lvega/.test($('[data-acc-carta-mail]').getAttribute('href')), 'WhatsApp y correo llevan el mensaje y su dirección');
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' })); await espera();
+  ok(!$('[data-acc-carta-modal]'), 'Esc cierra la ventana');
+  clic($('[data-acc-mandar="lvega@tya.com.mx"]')); await espera(); clic($('[data-acc-carta-cerrar]')); await espera();
+  ok(!$('[data-acc-carta-modal]'), '✕ cierra la ventana');
   // ✏️ Desarrollos de Lalo: agregar Alva, quitar Kulkana, volver a dar Punto Sur
   const ed = $('[data-acc-cambiar-des="lvega@tya.com.mx"]'); ok(!!ed, 'Hay botón "✏️ Cambiar" por persona'); clic(ed); await espera();
   ok(!!$('[data-acc-des-modal] [data-acc-guardar-des]'), 'Se abre la ventana de desarrollos (sin botones de contraseña ni liga)');
