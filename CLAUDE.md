@@ -126,3 +126,11 @@ exportación a PDF/PPTX/iCal y sincronización con Supabase. Está construido co
 
 Ver **`SPRINT6_LOGIN_SYNC.md`** — paquete de trabajo del Sprint 6 (login de 3 usuarios +
 sincronización automática), a ejecutarse POR FASES.
+
+## 🔐 Accesos (v6.17, 15-dic-2026)
+- `ViewAccesos` = ÚNICO lugar para administrar quién entra al portal de su desarrollo (la Landing ya no tiene pantalla).
+- Navegación Desarrollador → Desarrollo → personas; ficha por persona (Datos/Desarrollos/Acceso/Actividad).
+- Una persona = varias filas de `usuario_desarrollos` (una por desarrollo). Datos de la persona se guardan en
+  TODAS sus filas con `landing_desarrollador_ficha_guardar`; el correo solo cambia con `portal-acceso-admin`
+  (`cambiar_correo`, mueve también el usuario de Auth). No tocar `rol` (lo leen los tableros).
+- Pruebas: `node scripts/test_accesos_ficha.js` y `node scripts/test_accesos_que_ve.js`.
