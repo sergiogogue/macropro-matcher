@@ -5,6 +5,17 @@
 > desde una sola fuente. **No se cambió el número** para no arriesgar; pendiente
 > de decisión.
 
+## 2026-12-15 · v6.17 · 🔐 Accesos por Desarrollador → Desarrollo → personas
+- Navegador de 3 columnas (desarrollador → desarrollo → personas); recuerda la última selección.
+- Ficha completa de cada persona (panel derecho): **Datos** (nombre, teléfono, puesto, puede publicar, notas;
+  correo con "Cambiar" vía la función `portal-acceso-admin` acción `cambiar_correo`), **Desarrollos**, **Acceso**
+  (activar, contraseña, liga, ver como, VIP, suspender, quitar) y **Actividad**.
+- Guarda con el RPC `landing_desarrollador_ficha_guardar` (Landing `supabase/accesos_ficha_v1.sql`); sin ese SQL
+  muestra aviso y guarda por fila con `landing_desarrollador_guardar` (no permite borrar teléfono).
+- "Quitar de este desarrollo" suspende solo ese desarrollo; "Dar acceso" a persona existente o nueva.
+- Fix: guardar "Desarrollos que ve" con una búsqueda activa ya no pierde a la persona.
+- Pruebas: `scripts/test_accesos_ficha.js` (nueva) y `scripts/test_accesos_que_ve.js` (actualizada).
+
 ## 2026-09 · Remediación (spec R-xx) y correcciones
 
 ### Seguridad / auditoría

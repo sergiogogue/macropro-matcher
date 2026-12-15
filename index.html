@@ -6022,6 +6022,14 @@ function ViewAccesos({ onToast }){
   const [vip,setVip]=useState(null);                // ⭐ Invitación VIP abierta: {correo, nombre, empresa, ids}
   const [rcVis,setRcVis]=useState(null);           // 👁 lo que decide Intelligence (rc_secciones_vis), solo lectura
   const [usoEv,setUsoEv]=useState(null), [usoErr,setUsoErr]=useState(""), [histDe,setHistDe]=useState(""), [histN,setHistN]=useState(30);   // 📊 uso de accesos
+  // Navegador Desarrollador → Desarrollo → persona + FICHA de la persona (Dirección 15-dic: "entrar por desarrollador y por desarrollo… bien ordenado").
+  const [navE,setNavE]=useState(()=>{ try{ return localStorage.getItem("mp_acc_navE")||""; }catch(e){ return ""; } });
+  const [navD,setNavD]=useState(()=>{ try{ return localStorage.getItem("mp_acc_navD")||""; }catch(e){ return ""; } });
+  const [ficha,setFicha]=useState(null);            // { correo, tab }
+  const [fichaF,setFichaF]=useState(null);          // formulario de Datos
+  const [nuevoCorreo,setNuevoCorreo]=useState(null); // cambio de correo abierto
+  const [agregarA,setAgregarA]=useState(false);     // menú "＋ Dar acceso a este desarrollo"
+  React.useEffect(()=>{ if(!ficha) return; const k=(e)=>{ if(e.key==="Escape"&&!inv&&!busy) setFicha(null); }; window.addEventListener("keydown",k); return ()=>window.removeEventListener("keydown",k); },[ficha,inv,busy]);
   const cambiaSub=(v)=>{ setSub(v); try{ localStorage.setItem("mp_accesos_sub",v); }catch(e){} };
   const cargarUso=async()=>{ const sbc=window.sb; if(!sbc) return;
     try{ const r=await sbc.from("dev_accesos").select("correo,accion,desarrollo,detalle,creado_at").gte("creado_at",new Date(Date.now()-120*864e5).toISOString()).order("creado_at",{ascending:false}).limit(20000); if(r.error) throw r.error;
@@ -6068,10 +6076,11 @@ function ViewAccesos({ onToast }){
   if(!esAdm) return <div style={{maxWidth:1200,margin:"0 auto",padding:"28px 20px"}}><div style={card}><b style={{color:B.navy}}>🔒 Solo administradores</b><div style={{fontSize:13,color:B.grey4,marginTop:4}}>Esta pestaña la ven solo los administradores.</div></div></div>;
 
   // ── Desarrolladores agrupados por correo ──
-  const grupos=(()=>{ const m=new Map(); (rows||[]).forEach(r=>{ const k=String(r.correo||"").toLowerCase(); if(!k) return; if(!m.has(k)) m.set(k,{correo:r.correo,nombre:r.nombre,empresa:r.empresa,filas:[]}); const g=m.get(k); g.filas.push(r); if(r.nombre&&!g.nombre) g.nombre=r.nombre; if(r.empresa&&!g.empresa) g.empresa=r.empresa; });
+  const gruposTodos=(()=>{ const m=new Map(); (rows||[]).forEach(r=>{ const k=String(r.correo||"").toLowerCase(); if(!k) return; if(!m.has(k)) m.set(k,{correo:r.correo,nombre:r.nombre,empresa:r.empresa,filas:[]}); const g=m.get(k); g.filas.push(r); if(r.nombre&&!g.nombre) g.nombre=r.nombre; if(r.empresa&&!g.empresa) g.empresa=r.empresa; });
     return [...m.values()].map(g=>{ const act=g.filas.some(r=>r.estado==="activo"), reg=g.filas.some(r=>r.registrado), conv=g.filas.some(r=>r.convenio_firmado), susp=g.filas.every(r=>r.estado==="suspendido");
       g.est= act?"activo":(susp?"suspendido":(reg?"por_autorizar":"invitado")); g.conv=conv; return g; })
-      .filter(g=>{ const nq=ACC_NRM(q); return !nq || ACC_NRM([g.nombre,g.empresa,g.correo,g.filas.map(r=>r.desarrollo).join(" ")].join(" ")).includes(nq); }); })();
+      ; })();
+  const grupos=gruposTodos.filter(g=>{ const nq=ACC_NRM(q); return !nq || ACC_NRM([g.nombre,g.empresa,g.correo,g.filas.map(r=>r.desarrollo).join(" ")].join(" ")).includes(nq); });
   const EST={activo:["ok","Activo"],por_autorizar:["wa","Por autorizar"],invitado:["wa","Invitado · sin activar"],suspendido:["gr","Suspendido"]};
   const ligaInv=(tok)=>LANDING_URL+"/portal-desarrollo?inv="+encodeURIComponent(tok);
   const invitar=async(f,directo)=>{ const correo=String(f.correo||"").trim().toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)){ toast("Escribe un correo válido."); return; } if(!f.ids.length){ toast("Elige al menos un desarrollo."); return; }
@@ -6088,7 +6097,7 @@ function ViewAccesos({ onToast }){
   // ✏️ DESARROLLOS de una persona que ya existe (Dirección 30-nov: "se administra en MacroPro"). Agrega los nuevos
   // (landing_invitacion_crear solo inserta los que faltan; no toca los existentes), los activa si la persona ya está
   // activa (con su convenio), reactiva los que vuelven a marcarse y SUSPENDE los que se desmarcan (no se borran).
-  const guardarDesarrollos=async(f)=>{ const correo=String(f.correo||"").trim().toLowerCase(); const g=grupos.find(x=>String(x.correo||"").toLowerCase()===correo); if(!g){ setInv(null); return; }
+  const guardarDesarrollos=async(f)=>{ const correo=String(f.correo||"").trim().toLowerCase(); const g=gruposTodos.find(x=>String(x.correo||"").toLowerCase()===correo); if(!g){ setInv(null); return; }
     const porId={}; g.filas.forEach(r=>{ porId[r.desarrollo_id]=r; });
     const nuevos=f.ids.filter(id=>!porId[id]), volver=g.filas.filter(r=>f.ids.includes(r.desarrollo_id)&&r.estado==="suspendido"), quitar=g.filas.filter(r=>!f.ids.includes(r.desarrollo_id)&&r.estado!=="suspendido");
     if(!nuevos.length&&!volver.length&&!quitar.length){ setInv(null); return; }
@@ -6182,6 +6191,52 @@ function ViewAccesos({ onToast }){
       .sort((a,b)=>(a.nombre==="Sin desarrollador")-(b.nombre==="Sin desarrollador")||a.nombre.localeCompare(b.nombre,"es")); })();
   const visEmp=(E)=>{ const sec={}; let n=0, mixto=false; ACC_SECS.forEach(([k])=>{ const vals=E.personas.map(g=>!!visDe(g.correo)[k]); const si=vals.every(x=>x), no=vals.every(x=>!x); sec[k]=si?"si":(no?"no":"mixto"); if(si) n++; if(!si&&!no) mixto=true; }); return {sec,n,mixto}; };
 
+  // ── Árbol Desarrollador → Desarrollo → personas. El desarrollador de cada desarrollo sale del CATÁLOGO (fuente única);
+  //    si un acceso apunta a un desarrollo fuera del catálogo, se cuelga de la empresa de la persona.
+  const arbol=(()=>{ const T=new Map(); const put=(emp)=>{ const nom=String(emp||"").trim()||"Sin desarrollador", k=ACC_NRM(nom); if(!T.has(k)) T.set(k,{k,nombre:nom,des:new Map()}); return T.get(k); };
+    (cat||[]).forEach(c=>{ if(c.activo===false) return; put(c.desarrollador).des.set(c.id,{id:c.id,nombre:c.nombre||"—",personas:[]}); });
+    grupos.forEach(g=>g.filas.forEach(r=>{ let D=null; for(const E of T.values()){ if(E.des.has(r.desarrollo_id)){ D=E.des.get(r.desarrollo_id); break; } }
+      if(!D){ const E=put(g.empresa); if(!E.des.has(r.desarrollo_id)) E.des.set(r.desarrollo_id,{id:r.desarrollo_id,nombre:r.desarrollo||"—",personas:[]}); D=E.des.get(r.desarrollo_id); }
+      D.personas.push({g,r}); }));
+    return [...T.values()].map(E=>{ const des=[...E.des.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre,"es")); return {...E,des,n:new Set(des.flatMap(d=>d.personas.map(p=>ACC_NRM(p.g.correo)))).size}; })
+      .filter(E=>E.k!=="sin desarrollador"||E.n>0)
+      .sort((a,b)=>(a.k==="sin desarrollador")-(b.k==="sin desarrollador")||(b.n>0)-(a.n>0)||a.nombre.localeCompare(b.nombre,"es")); })();
+  const Esel=arbol.find(E=>E.k===navE)||arbol.find(E=>E.n>0)||arbol[0]||null;
+  const Dsel=Esel?(Esel.des.find(d=>d.id===navD)||Esel.des.find(d=>d.personas.length)||Esel.des[0]||null):null;
+  const elegirE=(k)=>{ setNavE(k); setNavD(""); setAgregarA(false); try{ localStorage.setItem("mp_acc_navE",k); localStorage.removeItem("mp_acc_navD"); }catch(e){} };
+  const elegirD=(id)=>{ setNavD(id); setAgregarA(false); try{ localStorage.setItem("mp_acc_navD",id); }catch(e){} };
+  const PUESTO={director:"Director de desarrollo",comercial:"Comercial del desarrollador",consulta:"Solo consulta"};
+  const sqlFicha=!!(rows&&rows.length&&Object.prototype.hasOwnProperty.call(rows[0],"puesto"));   // ¿ya corrió supabase/accesos_ficha_v1.sql?
+  const datoDe=(g,k)=>((g.filas||[]).find(r=>r[k]!=null&&r[k]!=="")||{})[k];
+  const fichaG=ficha?gruposTodos.find(x=>ACC_NRM(x.correo)===ACC_NRM(ficha.correo))||null:null;
+  const abrirFicha=(g,tab)=>{ setFicha({correo:g.correo,tab:tab||"datos"}); setNuevoCorreo(null); setCartaDe("");
+    setFichaF({nombre:g.nombre||"",empresa:g.empresa||"",telefono:datoDe(g,"telefono")||"",puesto:datoDe(g,"puesto")||"",notas:datoDe(g,"notas")||"",puede_publicar:(g.filas||[]).some(r=>r.puede_publicar!==false)}); };
+  const telOk=(t)=>{ const d=String(t||"").replace(/\D/g,""); return !d||/^\d{10,13}$/.test(d); };
+  const guardarFicha=async()=>{ const g=fichaG, F=fichaF; if(!g||!F) return;
+    if(!telOk(F.telefono)){ toast("El teléfono debe tener 10 dígitos (o 12–13 con lada de país)."); return; }
+    setBusy("ficha");
+    try{ const p={correo:g.correo,nombre:F.nombre,empresa:F.empresa,telefono:F.telefono,puede_publicar:!!F.puede_publicar}; if(sqlFicha){ p.puesto=F.puesto; p.notas=F.notas; }
+      const r=await window.sb.rpc("landing_desarrollador_ficha_guardar",{p});
+      if(r.error&&/landing_desarrollador_ficha_guardar|does not exist|schema cache|could not find/i.test(String(r.error.message||r.error))){
+        // Sin el SQL nuevo: se guarda fila por fila con la función que ya existe (no permite borrar datos ni guarda puesto/notas).
+        if(!String(F.telefono||"").trim()&&datoDe(g,"telefono")) throw new Error("Para BORRAR el teléfono falta correr supabase/accesos_ficha_v1.sql en Supabase.");
+        for(const x of g.filas){ const q2=await window.sb.rpc("landing_desarrollador_guardar",{p:{id:x.id,correo:g.correo,desarrollo_id:x.desarrollo_id,nombre:F.nombre,empresa:F.empresa,telefono:F.telefono,puede_publicar:!!F.puede_publicar}});
+          if(q2.error) throw q2.error; if(q2.data&&q2.data.error) throw new Error(q2.data.error); }
+        toast("✅ Guardado. Puesto y notas se guardarán cuando corras supabase/accesos_ficha_v1.sql."); }
+      else { if(r.error) throw r.error; if(r.data&&r.data.error) throw new Error(r.data.error); toast("✅ Ficha de "+(F.nombre||g.correo)+" guardada."); }
+      cargarDevs(); }
+    catch(e){ toast("No se pudo guardar: "+String((e&&e.message)||e)); } finally{ setBusy(""); } };
+  const cambiarCorreo=async()=>{ const g=fichaG; const nuevo=String(nuevoCorreo||"").trim().toLowerCase(); if(!g) return;
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nuevo)){ toast("Escribe un correo válido."); return; }
+    if(!window.confirm("¿Cambiar el correo de "+(g.nombre||g.correo)+" a "+nuevo+"? Desde ahora entra con el correo nuevo (misma contraseña).")) return;
+    setBusy("correo");
+    try{ const o=await accLlamarLanding("portal-acceso-admin",{correo:g.correo,accion:"cambiar_correo",correo_nuevo:nuevo});
+      toast("✅ Correo cambiado a "+o.correo+(o.login?" (también su usuario de entrada).":" (todavía no activa su cuenta).")); setFicha(f=>({...(f||{}),correo:o.correo})); setNuevoCorreo(null); cargarDevs(); }
+    catch(e){ toast("No se pudo cambiar el correo: "+String((e&&e.message)||e)); } finally{ setBusy(""); } };
+  const idsActivos=(g)=>(g.filas||[]).filter(r=>r.estado!=="suspendido").map(r=>r.desarrollo_id);
+  const quitarDe=(g,D)=>{ const ids=idsActivos(g).filter(id=>id!==D.id); if(!ids.length){ toast(D.nombre+" es su único desarrollo: para quitarle todo usa ⏸ Suspender en su ficha."); return; } guardarDesarrollos({correo:g.correo,ids}); };
+  const darDe=(g,D)=>{ const ids=[...new Set([...idsActivos(g),D.id])]; guardarDesarrollos({correo:g.correo,ids}); };
+
   const nDev=grupos.length, nAct=grupos.filter(g=>g.est==="activo").length, nPend=grupos.filter(g=>g.est==="invitado"||g.est==="por_autorizar").length;
   const nLig=terrenos.filter(t=>t.act.length).length;
   const vig6=(()=>{ const d=new Date(); d.setMonth(d.getMonth()+6); return d.toISOString().slice(0,10); })();
@@ -6268,53 +6323,117 @@ function ViewAccesos({ onToast }){
       {rows!==null&&devEmp.length>0&&!usoErr&&<div style={{display:"flex",justifyContent:"flex-end",marginTop:10}}><button data-acc-exportar style={btn(false)} onClick={exportarUso}>⬇️ Exportar uso (Excel)</button></div>}
       {rows===null&&<div style={{padding:12,color:B.grey4}}>Cargando…</div>}
       {rows!==null&&!devEmp.length&&<div style={{padding:12,color:B.grey4}}>Sin desarrolladores{q?" con esa búsqueda":""}.</div>}
-      {devEmp.map(E=>{ const opE=abiertoEmp===E.k, vE=visEmp(E); return (<div key={E.k} style={{border:"1px solid "+B.grey1,borderRadius:14,marginTop:14,overflow:"hidden"}}>
-        <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",padding:"12px 14px",background:"#f8fafc",borderBottom:"1px solid "+B.grey1}}>
-          <div style={{width:34,height:34,borderRadius:9,background:B.navy,color:B.gold,display:"grid",placeItems:"center",fontWeight:800,fontSize:13}}>{(E.nombre||"?").slice(0,2).toUpperCase()}</div>
-          <div style={{flex:1,minWidth:180}}><div style={{fontFamily:"'Playfair Display',serif",fontSize:18,fontWeight:800,color:B.navy}}>{E.nombre}</div>
-            <div style={{fontSize:12,color:B.grey4}}>{E.personas.length} persona{E.personas.length===1?"":"s"} · {E.activos} activa{E.activos===1?"":"s"} · desarrollos: {E.desarrollos.join(", ")||"—"}</div>
-            {usoEv&&!usoErr&&(()=>{ const U=E.personas.map(g=>accUsoDe(usoEv[String(g.correo||"").toLowerCase()])); const ent=U.reduce((a,u)=>a+u.entradas,0), quien=U.filter(u=>u.entradas>0).length;
-              return <div data-acc-uso-emp={E.k} style={{fontSize:12,color:B.navy,marginTop:2}}>📊 Últimos 30 días: <b>{ent} entrada{ent===1?"":"s"}</b> · {quien} de {E.personas.length} entraron</div>; })()}</div>
-          <span data-acc-ve-intel={E.k} title="Se decide en Intelligence → Reporte Comercial (botón 'Desarrollador · Sí/No' de cada bloque)" style={{fontSize:11.5,color:B.grey4,maxWidth:300}}>👁 Lo que ve <b style={{color:B.navy}}>se decide en Intelligence</b>{(()=>{ const u=accVeUnion(E.personas.flatMap(g=>(g.filas||[]).filter(r=>r.estado==="activo").map(r=>r.desarrollo)),rcVis); const l=ACC_SECS.filter(x=>u[x[0]]).map(x=>x[1]); return rcVis?(": "+(l.length?l.join(" · "):"nada todavía")):""; })()}</span>
-          <button style={btn("gold")} onClick={()=>setInv({correo:"",nombre:"",empresa:E.nombre==="Sin desarrollador"?"":E.nombre,ids:[],bq:E.nombre==="Sin desarrollador"?"":E.nombre})}>＋ Agregar persona</button>
+      {rows!==null&&arbol.length>0&&(<div data-acc-nav style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"flex-start",marginTop:14}}>
+        {/* 1 · Desarrollador */}
+        <div data-acc-col-devs style={{flex:"0 0 210px",border:"1px solid "+B.grey1,borderRadius:12,overflow:"hidden",background:"#fff"}}>
+          <div style={{padding:"10px 12px",fontSize:10.5,letterSpacing:1.2,textTransform:"uppercase",color:"#8a7a52",fontWeight:800,borderBottom:"1px solid "+B.grey1}}>1 · Desarrollador</div>
+          {arbol.map(E=>{ const on=Esel&&E.k===Esel.k; return (<button key={E.k} data-acc-dev={E.nombre} onClick={()=>elegirE(E.k)} style={{display:"flex",width:"100%",justifyContent:"space-between",alignItems:"center",gap:8,padding:"10px 12px",border:"none",borderBottom:"1px solid #f1f5f9",background:on?B.navy:"#fff",color:on?"#fff":B.navy,cursor:"pointer",textAlign:"left",fontFamily:"inherit"}}>
+            <span><b style={{fontSize:14}}>{E.nombre}</b><div style={{fontSize:11.5,opacity:.7}}>{E.des.length} desarrollo{E.des.length===1?"":"s"}</div></span>
+            <span style={{fontSize:11.5,borderRadius:999,padding:"2px 8px",fontWeight:700,background:on?B.gold:(E.n?"#f1f5f9":"#fee2e2"),color:on?B.navy:(E.n?B.navy:"#b91c1c")}}>{E.n} pers.</span></button>); })}
         </div>
-        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}>
-          <thead><tr><th style={th}>Persona</th><th style={th}>Desarrollos</th><th style={th}>Estado</th><th style={th}>Entradas (30 días)</th><th style={th}>Última vez</th><th style={th}></th></tr></thead>
-          <tbody>{E.personas.map(g=>{ const c=String(g.correo||"").toLowerCase(), vv=accVeUnion((g.filas||[]).filter(r=>r.estado==="activo").map(r=>r.desarrollo),rcVis); return (<React.Fragment key={g.correo}><tr>
-            <td style={td}><b data-acc-nombre={c} onClick={()=>setInv({correo:g.correo,nombre:g.nombre||"",empresa:g.empresa||"",ids:g.filas.filter(r=>r.estado!=="suspendido").map(r=>r.desarrollo_id),bq:"",existente:true})} title="Clic para elegir qué desarrollos puede ver" style={{cursor:"pointer",textDecoration:"underline dotted"}}>{g.nombre||g.correo}</b><div style={{fontSize:11.5,color:B.grey3}}>{g.correo}</div></td>
-            <td style={td}>{g.filas.map(r=><span key={r.id} style={{display:"inline-block",fontSize:11,background:"#f1f5f9",borderRadius:6,padding:"1px 6px",margin:"1px 3px 1px 0",color:r.estado==="activo"?B.navy:B.grey3}}>{r.desarrollo}{r.estado!=="activo"?" ("+r.estado+")":""}</span>)}<button data-acc-cambiar-des={c} onClick={()=>setInv({correo:g.correo,nombre:g.nombre||"",empresa:g.empresa||"",ids:g.filas.filter(r=>r.estado!=="suspendido").map(r=>r.desarrollo_id),bq:"",existente:true})} title="Elegir qué desarrollos puede ver" style={{display:"block",marginTop:4,border:"1px dashed "+B.grey2,background:"#fff",borderRadius:6,padding:"1px 8px",fontSize:11,fontWeight:700,color:B.navy,cursor:"pointer",fontFamily:"inherit"}}>✏️ Cambiar</button></td>
-            <td style={td}><AccTag c={EST[g.est][0]}>{EST[g.est][1]}</AccTag>{g.conv?null:<div style={{fontSize:11,color:B.grey3,marginTop:3}}>sin convenio</div>}</td>
-            {(()=>{ const U=accUsoDe((usoEv||{})[c]), ab=histDe===c; if(usoEv===null) return <><td style={td}>…</td><td style={td}>…</td></>;
-              if(usoErr) return <><td style={{...td,color:B.grey3}}>—</td><td style={{...td,color:B.grey3}}>—</td></>;
-              const maxS=Math.max(1,...U.sem);
-              return <><td style={{...td,minWidth:110}} data-acc-entradas={c}>{U.entradas>0?<><b style={{fontSize:18,color:B.navy}}>{U.entradas}</b><div style={{fontSize:11,color:B.grey4}}>{U.dias} día{U.dias===1?"":"s"} distinto{U.dias===1?"":"s"}</div>
-                  <div title="Entradas por semana (últimas 8)" style={{display:"flex",gap:2,alignItems:"flex-end",height:18,marginTop:3}}>{U.sem.map((n,i)=><span key={i} style={{width:6,height:Math.max(2,n/maxS*18),background:n?B.navy:B.grey1,borderRadius:1}}/>)}</div></>
-                  :(g.est==="activo"?<><b style={{fontSize:18,color:B.red}}>0</b><div style={{fontSize:11,color:B.red,fontWeight:800}}>⚠ no ha entrado</div></>:<span style={{color:B.grey3}}>0</span>)}</td>
-                <td style={{...td,minWidth:170,cursor:U.total?"pointer":"default"}} data-acc-ultima={c} onClick={()=>{ if(U.total){ setHistDe(ab?"":c); setHistN(30); } }} title={U.total?"Clic para ver su historial":""}>
-                  {U.ult?<><b style={{color:B.navy,textDecoration:"underline dotted",whiteSpace:"nowrap"}}>{accFechaCorta(U.ult.creado_at)}</b><div style={{fontSize:11,color:B.grey4}}>{U.ultVio?[U.ultVio.desarrollo,U.ultVio.accion==="descargo"?("descargó "+(U.ultVio.detalle||"")):((U.ultVio.detalle&&U.ultVio.detalle!=="Resumen")?U.ultVio.detalle:"")].filter(Boolean).join(" · "):"Entró al portal"}</div><div style={{fontSize:10.5,color:"#1d4ed8",fontWeight:800}}>{ab?"▾ ocultar historial":"▸ ver historial"}</div></>:<span style={{color:B.grey3}}>—</span>}</td></>; })()}
-            <td style={{...td,whiteSpace:"nowrap"}}>
-              {g.est!=="activo"&&g.est!=="invitado"&&<button disabled={busy===g.correo} style={btn(true)} onClick={()=>setEstado(g,"activo")}>Activar</button>}
-              {g.est==="activo"&&<button disabled={busy===g.correo} style={btn(false)} onClick={()=>setEstado(g,"suspendido")}>Suspender</button>}
-              <button disabled={busy==="dir-"+c} style={{...btn("gold"),marginLeft:6}} onClick={()=>accesoDirecto(g)} title="Crea o restablece su contraseña y lo deja activo">🔑 {g.est==="activo"?"Nueva contraseña":"Dar acceso"}</button>
-              {g.est==="activo"&&<button data-acc-mandar={c} style={{...btn(cartaDe===c?true:false),marginLeft:6}} onClick={()=>setCartaDe(cartaDe===c?"":c)} title="Liga de Intelligence + carta sencilla de cómo funciona ahora">📨 Mandar liga</button>}
-              {g.est==="activo"&&<button disabled={busy==="ver-"+c} style={{...btn(false),marginLeft:6}} onClick={()=>verComo(g)} title="Abre Intelligence como esta persona (úsalo en ventana de incógnito)">👁 Ver como</button>}
-              {(g.est==="invitado"||g.est==="por_autorizar")&&<button disabled={busy===g.correo} style={{...btn(false),marginLeft:6}} onClick={()=>reinvitar(g)}>Reenviar liga</button>}
-              <button data-acc-editar-des={c} disabled={busy==="invitar"} style={{...btn(false),marginLeft:6}} onClick={()=>setInv({correo:g.correo,nombre:g.nombre||"",empresa:g.empresa||"",ids:g.filas.filter(r=>r.estado!=="suspendido").map(r=>r.desarrollo_id),bq:"",existente:true})} title="Elegir qué desarrollos puede ver esta persona">🏗 Desarrollos que ve</button>
-              <button data-vip-abrir={c} style={{...btn("gold"),marginLeft:6}} onClick={()=>setVip({correo:g.correo,nombre:g.nombre||"",empresa:g.empresa||"",ids:g.filas.map(r=>r.desarrollo_id)})} title="Carta de invitación con logos, por correo (Resend)">⭐ Invitación VIP</button>
-              <button disabled={busy==="del-"+c} style={{...btn(false),marginLeft:6,color:B.red}} onClick={()=>eliminarDev(g)} title="Quita sus accesos a todos sus desarrollos">Quitar</button>
-            </td></tr>
-            {histDe===c&&(<tr><td colSpan={6} style={{padding:"0 10px 12px"}}>{(()=>{ const L=(usoEv||{})[c]||[]; return (<div data-acc-historial={c} style={{border:"1px solid "+B.grey1,background:"#f8fafc",borderRadius:12,padding:"12px 14px"}}>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}><div style={{fontWeight:800,color:B.navy,fontSize:13.5}}>📋 Historial de {g.nombre||g.correo} · {L.length} registro{L.length===1?"":"s"} (últimos 120 días)</div>
-                <button onClick={()=>setHistDe("")} style={{border:"1px solid "+B.grey2,background:"#fff",borderRadius:8,padding:"4px 10px",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>Cerrar</button></div>
-              <div style={{display:"grid",gridTemplateColumns:"170px 160px 1fr",gap:"0 12px",marginTop:8,fontSize:12.5}}>
-                {["Fecha y hora","Desarrollo","Qué vio / hizo"].map(h=><div key={h} style={{fontSize:10.5,fontWeight:800,color:B.grey4,textTransform:"uppercase",letterSpacing:0.6,padding:"4px 0",borderBottom:"1px solid "+B.grey1}}>{h}</div>)}
-                {L.slice(0,histN).map((e,i)=><React.Fragment key={i}><div style={{padding:"5px 0",borderBottom:"1px dashed "+B.grey1}}>{new Date(e.creado_at).toLocaleString("es-MX",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</div><div style={{padding:"5px 0",borderBottom:"1px dashed "+B.grey1}}>{e.desarrollo||"—"}</div><div style={{padding:"5px 0",borderBottom:"1px dashed "+B.grey1}}>{accQueHizo(e)}</div></React.Fragment>)}
-              </div>
-              {L.length>histN&&<button onClick={()=>setHistN(n=>n+50)} style={{marginTop:8,border:"1.5px solid "+B.grey2,background:"#fff",borderRadius:8,padding:"5px 11px",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Ver más</button>}
-            </div>); })()}</td></tr>)}
-            {cartaDe===c&&(<tr><td colSpan={6} style={{padding:"0 10px 12px"}}><AccCarta key={c} g={g} vv={vv} onCerrar={()=>setCartaDe("")} onToast={toast}/></td></tr>)}
-          </React.Fragment>); })}</tbody></table></div>
-      </div>); })}
+        {/* 2 · Desarrollo */}
+        <div data-acc-col-des style={{flex:"0 0 230px",border:"1px solid "+B.grey1,borderRadius:12,overflow:"hidden",background:"#fff"}}>
+          <div style={{padding:"10px 12px",fontSize:10.5,letterSpacing:1.2,textTransform:"uppercase",color:"#8a7a52",fontWeight:800,borderBottom:"1px solid "+B.grey1}}>2 · Desarrollo{Esel?" · "+Esel.nombre:""}</div>
+          {Esel&&Esel.des.map(D=>{ const on=Dsel&&D.id===Dsel.id; return (<button key={D.id} data-acc-desarrollo={D.nombre} onClick={()=>elegirD(D.id)} style={{display:"flex",width:"100%",justifyContent:"space-between",alignItems:"center",gap:8,padding:"10px 12px",border:"none",borderBottom:"1px solid #f1f5f9",background:on?B.navy:"#fff",color:on?"#fff":B.navy,cursor:"pointer",textAlign:"left",fontFamily:"inherit",fontSize:14}}>
+            <span>{D.nombre}</span><span style={{fontSize:11.5,borderRadius:999,padding:"2px 8px",fontWeight:700,background:on?B.gold:(D.personas.length?"#f1f5f9":"#fee2e2"),color:on?B.navy:(D.personas.length?B.navy:"#b91c1c")}}>{D.personas.length}</span></button>); })}
+        </div>
+        {/* 3 · Quién entra a ESE desarrollo */}
+        <div data-acc-col-personas style={{flex:"1 1 460px",minWidth:0,border:"1px solid "+B.grey1,borderRadius:12,overflow:"hidden",background:"#fff"}}>
+          {Dsel?(<>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",padding:"12px 14px",borderBottom:"1px solid "+B.grey1}}>
+              <div><div style={{fontFamily:"'Playfair Display',serif",fontSize:19,fontWeight:800,color:B.navy}}>{Dsel.nombre}</div>
+                <div style={{fontSize:12,color:B.grey4}}>{Esel.nombre} · {Dsel.personas.filter(p=>p.r.estado==="activo").length} activa(s) de {Dsel.personas.length} · clic en el nombre para ver y editar su ficha</div>
+                {(()=>{ const vv=accVeUnion([Dsel.nombre],rcVis), on=ACC_SECS.filter(([k])=>vv[k]).map(([,l])=>l); return <div data-acc-ve-des={Dsel.nombre} title="Se decide en Intelligence → Reporte Comercial (botón 'Desarrollador · Sí/No' de cada bloque)" style={{fontSize:11.5,color:B.grey4,marginTop:2}}>👁 Ve: <b style={{color:B.navy}}>{on.length?on.join(" · "):"solo su presentación"}</b> <span style={{color:B.grey3}}>(se decide en Intelligence)</span></div>; })()}</div>
+              <button data-acc-dar-acceso style={btn("gold")} onClick={()=>setAgregarA(!agregarA)}>＋ Dar acceso a este desarrollo</button>
+            </div>
+            {agregarA&&(()=>{ const ya=new Set(Dsel.personas.filter(p=>p.r.estado!=="suspendido").map(p=>ACC_NRM(p.g.correo)));
+              const misma=gruposTodos.filter(g=>!ya.has(ACC_NRM(g.correo))&&(ACC_NRM(g.empresa)===ACC_NRM(Esel.nombre)||g.filas.some(r=>Esel.des.some(d=>d.id===r.desarrollo_id))));
+              return (<div data-acc-agregar style={{padding:"12px 14px",background:"#fffbeb",borderBottom:"1px solid "+B.grey1,display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+                <span style={{fontSize:12.5,color:B.navy,fontWeight:700}}>Dar acceso a {Dsel.nombre}:</span>
+                {misma.map(g=><button key={g.correo} data-acc-agregar-existente={ACC_NRM(g.correo)} disabled={busy==="invitar"} style={btn(false)} onClick={()=>{ setAgregarA(false); darDe(g,Dsel); }}>＋ {g.nombre||g.correo}</button>)}
+                <button data-acc-agregar-nueva style={btn(true)} onClick={()=>{ setAgregarA(false); setInv({correo:"",nombre:"",empresa:Esel.nombre==="Sin desarrollador"?"":Esel.nombre,ids:[Dsel.id],bq:""}); }}>＋ Persona nueva de {Esel.nombre}</button>
+                <span style={{fontSize:11.5,color:B.grey4,width:"100%"}}>{misma.length?"Las de "+Esel.nombre+" que todavía no entran aquí aparecen arriba; un clic y queda dada de alta en "+Dsel.nombre+".":"Nadie más de "+Esel.nombre+" tiene acceso: da de alta a una persona nueva."}</span></div>); })()}
+            {Dsel.personas.length?(<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}>
+              <thead><tr><th style={th}>Persona</th><th style={th}>Puesto</th><th style={th}>Estado aquí</th><th style={th}>Convenio</th><th style={th}>Entradas 30 d</th><th style={th}>Última vez</th><th style={th}></th></tr></thead>
+              <tbody>{[...Dsel.personas].sort((a,b)=>(a.r.estado!=="activo")-(b.r.estado!=="activo")||String(a.g.nombre||a.g.correo).localeCompare(String(b.g.nombre||b.g.correo),"es")).map(({g,r})=>{ const c=ACC_NRM(g.correo), U=accUsoDe((usoEv||{})[String(g.correo||"").toLowerCase()]), tel=datoDe(g,"telefono"), pu=datoDe(g,"puesto");
+                return (<tr key={g.correo} data-acc-persona={c}>
+                  <td style={td}><b data-acc-nombre={c} onClick={()=>abrirFicha(g)} title="Ver y editar su ficha" style={{color:B.navy,cursor:"pointer",textDecoration:"underline",textDecorationColor:B.gold,textUnderlineOffset:3}}>{g.nombre||g.correo}</b>
+                    {!tel&&<span data-acc-falta-tel style={{marginLeft:6,fontSize:10.5,fontWeight:800,color:"#b91c1c",background:"#fee2e2",borderRadius:999,padding:"1px 7px"}}>falta teléfono</span>}
+                    <div style={{fontSize:11.5,color:B.grey4}}>{g.correo}{tel?" · "+tel:""}</div></td>
+                  <td style={td}>{pu?PUESTO[pu]||pu:<span style={{color:B.grey3}}>—</span>}</td>
+                  <td style={td}><AccTag c={r.estado==="activo"?"ok":(r.estado==="suspendido"?"gr":"wa")}>{r.estado==="activo"?"Activo":(r.estado==="suspendido"?"Suspendido":(g.est==="por_autorizar"?"Por autorizar":"Invitado"))}</AccTag></td>
+                  <td style={td}>{r.convenio_firmado?"✔ firmado":<span style={{color:B.grey3}}>pendiente</span>}</td>
+                  <td style={td} data-acc-entradas={c}>{usoEv===null?"…":(usoErr?"—":(U.entradas>0?<b style={{color:B.navy}}>{U.entradas}</b>:(g.est==="activo"?<span style={{color:B.red,fontWeight:800}}>0 · no ha entrado</span>:"0")))}</td>
+                  <td style={td}>{U.ult?accFechaCorta(U.ult.creado_at):<span style={{color:B.grey3}}>—</span>}</td>
+                  <td style={{...td,whiteSpace:"nowrap"}}>
+                    <button data-acc-abrir-ficha={c} style={btn(false)} onClick={()=>abrirFicha(g)}>Ficha</button>
+                    {r.estado==="suspendido"?<button data-acc-dar-de={c} disabled={busy==="invitar"} style={{...btn("gold"),marginLeft:6}} onClick={()=>darDe(g,Dsel)}>Devolver acceso</button>
+                      :<button data-acc-quitar-de={c} disabled={busy==="invitar"} style={{...btn(false),marginLeft:6,color:B.red}} onClick={()=>quitarDe(g,Dsel)}>Quitar de {Dsel.nombre}</button>}
+                  </td></tr>); })}</tbody></table>
+              <div style={{padding:"8px 14px",fontSize:11.5,color:B.grey4,background:"#f8fafc"}}>Quitar a alguien de {Dsel.nombre} le suspende solo este desarrollo; sus otros siguen igual. Para cerrarle todo, ⏸ Suspender en su ficha.</div></div>)
+              :<div style={{padding:"22px 14px",color:B.grey4,fontSize:13.5}}>Nadie tiene acceso a <b style={{color:B.navy}}>{Dsel.nombre}</b>{q?" con esa búsqueda":""}. Usa <b>＋ Dar acceso a este desarrollo</b>.</div>}
+          </>):<div style={{padding:"22px 14px",color:B.grey4}}>Elige un desarrollo.</div>}
+        </div>
+      </div>)}
+      {ficha&&fichaG&&fichaF&&(()=>{ const g=fichaG, c=ACC_NRM(g.correo), F=fichaF, U=accUsoDe((usoEv||{})[String(g.correo||"").toLowerCase()]), L=(usoEv||{})[String(g.correo||"").toLowerCase()]||[];
+        const vv=accVeUnion(g.filas.filter(r=>r.estado==="activo").map(r=>r.desarrollo),rcVis);
+        const T=[["datos","Datos"],["desarrollos","Desarrollos"],["acceso","Acceso"],["actividad","Actividad"]];
+        const inp={width:"100%",boxSizing:"border-box",padding:"8px 10px",border:"1px solid "+B.grey2,borderRadius:8,fontSize:13.5,fontFamily:"inherit"};
+        const fila=(lab,el,ayuda)=>(<div style={{display:"grid",gridTemplateColumns:"150px 1fr",gap:10,alignItems:"start",marginBottom:10}}><label style={{fontSize:12.5,color:B.grey4,fontWeight:700,paddingTop:8}}>{lab}</label><div>{el}{ayuda&&<div style={{fontSize:11.5,color:"#8a7a52",marginTop:3}}>{ayuda}</div>}</div></div>);
+        return (<div data-acc-ficha={c} onClick={e=>{ if(e.target===e.currentTarget&&!busy) setFicha(null); }} style={{position:"fixed",inset:0,zIndex:9000,background:"rgba(11,31,51,.45)",display:"flex",justifyContent:"flex-end"}}>
+          <div style={{width:"min(580px,100%)",height:"100%",background:"#fff",display:"flex",flexDirection:"column",boxShadow:"-12px 0 40px rgba(0,0,0,.25)"}}>
+            <div style={{background:B.navy,color:"#fff",padding:"16px 20px",display:"flex",gap:10,alignItems:"flex-start"}}>
+              <div style={{flex:1}}><div style={{fontFamily:"'Playfair Display',serif",fontSize:21,fontWeight:800}}>{g.nombre||g.correo}</div>
+                <div style={{fontSize:12.5,opacity:.85,marginTop:4}}>{g.empresa||"Sin desarrollador"} · {PUESTO[datoDe(g,"puesto")]||"puesto sin capturar"} · <AccTag c={EST[g.est][0]}>{EST[g.est][1]}</AccTag></div></div>
+              <button data-acc-ficha-cerrar aria-label="Cerrar" disabled={!!busy} onClick={()=>setFicha(null)} style={{border:"none",background:"rgba(255,255,255,.15)",color:"#fff",borderRadius:10,width:36,height:36,fontSize:18,cursor:"pointer"}}>✕</button></div>
+            <div style={{display:"flex",borderBottom:"1px solid "+B.grey1}}>{T.map(([k,l])=><button key={k} data-acc-tab={k} onClick={()=>setFicha({...ficha,tab:k})} style={{padding:"11px 16px",border:"none",background:"none",cursor:"pointer",fontWeight:800,fontSize:13,fontFamily:"inherit",color:ficha.tab===k?B.navy:B.grey3,borderBottom:"3px solid "+(ficha.tab===k?B.gold:"transparent")}}>{l}</button>)}</div>
+            <div style={{flex:1,overflowY:"auto",padding:"16px 20px"}}>
+              {ficha.tab==="datos"&&(<div data-acc-ficha-datos>
+                {!sqlFicha&&<div data-acc-falta-sql style={{marginBottom:12,padding:"8px 11px",border:"1px solid #fcd34d",background:"#fffbeb",borderRadius:9,fontSize:12,color:"#92400e"}}>Para guardar <b>puesto</b> y <b>notas</b> (y poder borrar datos) falta correr <b>supabase/accesos_ficha_v1.sql</b> en Supabase. Nombre, teléfono, desarrollador y publicar ya se guardan.</div>}
+                {fila("Nombre completo",<input data-acc-f="nombre" style={inp} value={F.nombre} onChange={e=>setFichaF({...F,nombre:e.target.value})}/>)}
+                {fila("Correo (entra con él)",nuevoCorreo===null?<div style={{display:"flex",gap:8,alignItems:"center"}}><input style={{...inp,background:"#f8fafc"}} value={g.correo} readOnly/><button data-acc-cambiar-correo style={btn(false)} onClick={()=>setNuevoCorreo("")}>Cambiar</button></div>
+                  :<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><input data-acc-f="correo_nuevo" placeholder="correo nuevo" style={{...inp,flex:1,minWidth:180}} value={nuevoCorreo} onChange={e=>setNuevoCorreo(e.target.value)}/><button data-acc-guardar-correo disabled={busy==="correo"} style={btn(true)} onClick={cambiarCorreo}>{busy==="correo"?"Cambiando…":"Cambiar correo"}</button><button style={btn(false)} onClick={()=>setNuevoCorreo(null)}>Cancelar</button></div>,
+                  "Cambiarlo cambia también su usuario de entrada (misma contraseña). Se hace en el servidor, sin dejar nada a medias.")}
+                {fila("Teléfono / WhatsApp",<input data-acc-f="telefono" placeholder="33 1234 5678" style={{...inp,borderColor:telOk(F.telefono)?(F.telefono?B.grey2:"#f2b8b5"):"#dc2626",background:F.telefono?"#fff":"#fff8f7"}} value={F.telefono} onChange={e=>setFichaF({...F,telefono:e.target.value})}/>,F.telefono?(telOk(F.telefono)?null:"10 dígitos (o 12–13 con lada de país)."):"Sin teléfono no se le puede avisar por WhatsApp.")}
+                {fila("Desarrollador",<input data-acc-f="empresa" style={inp} value={F.empresa} onChange={e=>setFichaF({...F,empresa:e.target.value})}/>)}
+                {fila("Puesto",<select data-acc-f="puesto" disabled={!sqlFicha} style={inp} value={F.puesto} onChange={e=>setFichaF({...F,puesto:e.target.value})}><option value="">— sin capturar —</option>{Object.entries(PUESTO).map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>,"Informativo: no cambia lo que ve.")}
+                {fila("Puede publicar",<select data-acc-f="puede_publicar" style={inp} value={F.puede_publicar?"si":"no"} onChange={e=>setFichaF({...F,puede_publicar:e.target.value==="si"})}><option value="si">Sí: fichas, fotos y minutas en Mi Desarrollo</option><option value="no">No: solo consulta</option></select>)}
+                {fila("Notas internas",<textarea data-acc-f="notas" disabled={!sqlFicha} rows={3} style={{...inp,resize:"vertical"}} placeholder="Solo las ve Dirección" value={F.notas} onChange={e=>setFichaF({...F,notas:e.target.value})}/>)}
+              </div>)}
+              {ficha.tab==="desarrollos"&&(<div data-acc-ficha-desarrollos>
+                <div style={{fontSize:12.5,color:B.grey4,marginBottom:10}}>El estado y el convenio son por desarrollo. Quitar uno solo lo suspende (no se borra).</div>
+                {g.filas.slice().sort((a,b)=>String(a.desarrollo).localeCompare(String(b.desarrollo),"es")).map(r=>(<div key={r.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,padding:"9px 0",borderBottom:"1px solid #f1f5f9",fontSize:13.5}}>
+                  <b style={{color:B.navy}}>{r.desarrollo}</b><span style={{fontSize:12}}><AccTag c={r.estado==="activo"?"ok":(r.estado==="suspendido"?"gr":"wa")}>{r.estado}</AccTag> · {r.convenio_firmado?"convenio ✔":"sin convenio"}{r.fecha_autorizacion?" · desde "+ACC_FECHA(r.fecha_autorizacion):""}</span></div>))}
+                <button data-acc-cambiar-des={c} disabled={busy==="invitar"} style={{...btn(true),marginTop:12}} onClick={()=>setInv({correo:g.correo,nombre:g.nombre||"",empresa:g.empresa||"",ids:idsActivos(g),bq:"",existente:true})}>✏️ Cambiar desarrollos</button>
+              </div>)}
+              {ficha.tab==="acceso"&&(<div data-acc-ficha-acceso>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginBottom:12}}>
+                  {[["Entradas 30 d",usoEv===null?"…":U.entradas],["Última vez",U.ult?accFechaCorta(U.ult.creado_at):"—"],["Convenio",g.conv?"✔ firmado":"pendiente"]].map(([l,v])=><div key={l} style={{background:"#f8fafc",borderRadius:10,padding:"9px 10px"}}><div style={{fontSize:11,color:B.grey4}}>{l}</div><b style={{color:B.navy,fontSize:16}}>{v}</b></div>)}</div>
+                <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                  {g.est!=="activo"&&g.est!=="invitado"&&<button disabled={busy===g.correo} style={btn(true)} onClick={()=>setEstado(g,"activo")}>▶ Activar</button>}
+                  <button data-acc-clave={c} disabled={busy==="dir-"+c} style={btn("gold")} onClick={()=>accesoDirecto(g)}>🔑 {g.est==="activo"?"Nueva contraseña":"Dar acceso"}</button>
+                  {g.est==="activo"&&<button data-acc-mandar={c} style={btn(cartaDe===c)} onClick={()=>setCartaDe(cartaDe===c?"":c)}>📨 Mandar liga</button>}
+                  {(g.est==="invitado"||g.est==="por_autorizar")&&<button disabled={busy===g.correo} style={btn(false)} onClick={()=>reinvitar(g)}>Reenviar invitación</button>}
+                  {g.est==="activo"&&<button disabled={busy==="ver-"+c} style={btn(false)} onClick={()=>verComo(g)} title="Abre Intelligence como esta persona (úsalo en incógnito)">👁 Ver como</button>}
+                  <button style={btn("gold")} onClick={()=>setVip({correo:g.correo,nombre:g.nombre||"",empresa:g.empresa||"",ids:g.filas.map(r=>r.desarrollo_id)})}>⭐ Invitación VIP</button>
+                  {g.est==="activo"&&<button data-acc-suspender={c} disabled={busy===g.correo} style={btn(false)} onClick={()=>setEstado(g,"suspendido")}>⏸ Suspender en todo</button>}
+                  <button data-acc-eliminar={c} disabled={busy==="del-"+c} style={{...btn(false),color:B.red}} onClick={async()=>{ await eliminarDev(g); setFicha(null); }}>🗑 Quitar de todos sus desarrollos</button>
+                </div>
+                {accDir&&ACC_NRM(accDir.correo)===c&&<div style={{marginTop:12,padding:"10px 12px",border:"1px solid #86efac",background:"#f0fdf4",borderRadius:10,fontSize:13}}>Contraseña nueva: <b style={{fontFamily:"monospace"}}>{accDir.password}</b> · cópiala ahora; no se vuelve a mostrar.</div>}
+                {cartaDe===c&&<div style={{marginTop:12}}><AccCarta key={c} g={g} vv={vv} onCerrar={()=>setCartaDe("")} onToast={toast}/></div>}
+                <div style={{fontSize:12,color:B.grey4,marginTop:12}}>👁 Ve: <b style={{color:B.navy}}>{ACC_SECS.filter(([k])=>vv[k]).map(([,l])=>l).join(" · ")||"solo su presentación"}</b> (se decide en Intelligence). Alta: {datoDe(g,"creado_en")?ACC_FECHA(datoDe(g,"creado_en")):"—"}{datoDe(g,"autorizado_por")?" · autorizó Dirección":""}.</div>
+              </div>)}
+              {ficha.tab==="actividad"&&(<div data-acc-ficha-actividad>
+                {usoErr?<div style={{fontSize:12.5,color:"#92400e"}}>📊 {usoErr}</div>:(L.length?(<div style={{display:"grid",gridTemplateColumns:"150px 130px 1fr",gap:"0 10px",fontSize:12.5}}>
+                  {["Fecha y hora","Desarrollo","Qué vio / hizo"].map(h=><div key={h} style={{fontSize:10.5,fontWeight:800,color:B.grey4,textTransform:"uppercase",letterSpacing:.6,padding:"4px 0",borderBottom:"1px solid "+B.grey1}}>{h}</div>)}
+                  {L.slice(0,100).map((e,i)=><React.Fragment key={i}><div style={{padding:"5px 0",borderBottom:"1px dashed "+B.grey1}}>{new Date(e.creado_at).toLocaleString("es-MX",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</div><div style={{padding:"5px 0",borderBottom:"1px dashed "+B.grey1}}>{e.desarrollo||"—"}</div><div style={{padding:"5px 0",borderBottom:"1px dashed "+B.grey1}}>{accQueHizo(e)}</div></React.Fragment>)}
+                </div>):<div style={{fontSize:13,color:B.grey4}}>Todavía no hay entradas registradas (últimos 120 días).</div>)}
+              </div>)}
+            </div>
+            {ficha.tab==="datos"&&<div style={{display:"flex",gap:8,justifyContent:"flex-end",padding:"12px 20px",borderTop:"1px solid "+B.grey1,background:"#f8fafc"}}>
+              <button style={btn(false)} disabled={busy==="ficha"} onClick={()=>setFicha(null)}>Cerrar</button>
+              <button data-acc-guardar-ficha style={btn(true)} disabled={busy==="ficha"} onClick={guardarFicha}>{busy==="ficha"?"Guardando…":"Guardar cambios"}</button></div>}
+          </div></div>); })()}
       {invsPend.length>0&&(<div style={{marginTop:14}}><div style={{fontSize:11.5,fontWeight:800,color:B.grey4,textTransform:"uppercase",letterSpacing:1}}>Ligas de invitación vigentes sin usar ({invsPend.length})</div>
         {invsPend.map(i=>(<div key={i.id} style={{display:"flex",gap:10,alignItems:"center",fontSize:12.5,padding:"6px 0",borderBottom:"1px dashed "+B.grey1}}><span style={{flex:1}}>{i.correo}{i.expira_en?<span style={{color:B.grey3}}> · vence {ACC_FECHA(i.expira_en)}</span>:null}</span><button disabled={busy===i.id} style={btn(false)} onClick={()=>revocarInv(i)}>Revocar</button></div>))}</div>)}
       <div style={{fontSize:11.5,color:B.grey4,marginTop:10}}>“Activar” marca el convenio si falta (la base lo exige). “Ver como” solo funciona para el owner; ábrelo en incógnito para no cerrar tu sesión.</div>
@@ -26068,7 +26187,7 @@ Respuesta: [respuesta exacta, conversacional]
           <div style={{width:30,height:30,background:B.gold,borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,fontWeight:800,color:B.navy}}>M</div>
           <span style={s.navLogoText}>Macro<span style={s.navGold}>Pro</span></span>
           <span style={{fontSize:11,color:B.grey3,fontWeight:500,marginLeft:2}}>by Grupo Guía</span>
-          <span style={{fontSize:9,color:"#16a34a",fontWeight:800,marginLeft:6,background:"#dcfce7",padding:"1px 5px",borderRadius:4}}>v6.16</span>
+          <span style={{fontSize:9,color:"#16a34a",fontWeight:800,marginLeft:6,background:"#dcfce7",padding:"1px 5px",borderRadius:4}}>v6.17</span>
         </div>
         <div style={s.navLinks}>
           {/* Back-Office "Option Engine" (2026-11-05): menú reducido a Inicio, Opción/Captación, Documentos, Admin.

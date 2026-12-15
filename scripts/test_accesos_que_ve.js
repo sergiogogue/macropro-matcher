@@ -58,23 +58,32 @@ const toasts = [];
   } catch (e) { console.error('❌ CRASH al montar Accesos:', e); process.exit(1); }
   try {
   await espera(200);
-  ok(!$('[data-acc-que-ve]') && !!$('[data-acc-ve-intel]'), 'Sin panel Qué ve: las secciones se deciden en Intelligence (solo se muestra el resumen)');
-  ok(!!$('[data-acc-cambiar-des="lvega@tya.com.mx"]') && !!$('[data-acc-nombre="lvega@tya.com.mx"]'), 'Junto a sus desarrollos hay "✏️ Cambiar" y el nombre también abre el selector');
+  ok(!$('[data-acc-que-ve]') && !!$('[data-acc-ve-des]') && $('[data-acc-ve-des]').textContent.includes('se decide en Intelligence'), 'Sin panel Qué ve: lo que ve cada desarrollo se decide en Intelligence (solo se muestra el resumen)');
+  // Navegador 15-dic: Desarrollador → Desarrollo → persona; el nombre abre su FICHA; "✏️ Cambiar desarrollos" está en la pestaña Desarrollos.
+  ok(!!$('[data-acc-nav]') && !!$('[data-acc-dev="TYA"]') && !!$('[data-acc-desarrollo="Capital Sur"]'), 'Navegador: columna de desarrolladores y de desarrollos');
+  clic($('[data-acc-desarrollo="Kulkana"]')); await espera();
+  ok(!!$('[data-acc-persona="lvega@tya.com.mx"]') && $('[data-acc-col-personas]').textContent.includes('Kulkana'), 'Al elegir Kulkana se ven solo las personas de Kulkana');
+  ok(!!$('[data-acc-falta-tel]'), 'Marca "falta teléfono"');
+  const abreDes = async () => { clic($('[data-acc-nombre="lvega@tya.com.mx"]')); await espera(); clic($('[data-acc-tab="desarrollos"]')); await espera(); clic($('[data-acc-cambiar-des="lvega@tya.com.mx"]')); await espera(); };
   clic($('[data-acc-nombre="lvega@tya.com.mx"]')); await espera();
-  ok(!!$('[data-acc-guardar-des]'), 'Clic en el nombre abre "Desarrollos que ve"');
+  ok(!!$('[data-acc-ficha="lvega@tya.com.mx"]') && !!$('[data-acc-ficha-datos]'), 'Clic en el nombre abre su FICHA en la pestaña Datos');
+  clic($('[data-acc-tab="desarrollos"]')); await espera();
+  ok(!!$('[data-acc-cambiar-des="lvega@tya.com.mx"]'), 'Pestaña Desarrollos con "✏️ Cambiar desarrollos"');
+  clic($('[data-acc-cambiar-des="lvega@tya.com.mx"]')); await espera();
+  ok(!!$('[data-acc-guardar-des]'), '"✏️ Cambiar desarrollos" abre "Desarrollos que ve"');
   ok(!!$('[data-acc-des-modal] [data-acc-guardar-des]') && !!$('[data-acc-des-cerrar]'), 'Se abre una VENTANA completa con Guardar y ✕ Cerrar a la vista');
   ok($('[data-acc-des-modal]').textContent.includes('lvega@tya.com.mx') && $('[data-acc-des-modal]').textContent.includes('De TYA'), 'La ventana dice de quién es y agrupa los desarrollos de su empresa');
   if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, '<!doctype html><meta charset=utf-8><body style="margin:0;font-family:Montserrat,Arial,sans-serif;background:#eef2f6;min-height:100vh">' + $('[data-acc-des-modal]').outerHTML + '</body>');
   clic($('[data-acc-des-cerrar]')); await espera();
   ok(!$('[data-acc-des-modal]'), '✕ cierra la ventana');
-  clic($('[data-acc-nombre="lvega@tya.com.mx"]')); await espera();
+  clic($('[data-acc-cambiar-des="lvega@tya.com.mx"]')); await espera();
   window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' })); await espera();
-  ok(!$('[data-acc-des-modal]'), 'Esc cierra la ventana');
-  clic($('[data-acc-nombre="lvega@tya.com.mx"]')); await espera();
+  ok(!$('[data-acc-des-modal]') && !!$('[data-acc-ficha]'), 'Esc cierra la ventana (y deja abierta la ficha)');
+  clic($('[data-acc-cambiar-des="lvega@tya.com.mx"]')); await espera();
   clic([...window.document.querySelectorAll('[data-acc-des-modal] button')].find((b) => b.textContent === 'Cancelar')); await espera();
   ok(!$('[data-acc-des-modal]'), 'Cancelar cierra la ventana');
   // ✏️ Desarrollos de Lalo: agregar Alva, quitar Kulkana, volver a dar Punto Sur
-  const ed = $('[data-acc-cambiar-des="lvega@tya.com.mx"]'); ok(!!ed, 'Hay botón "✏️ Cambiar" por persona'); clic(ed); await espera();
+  const ed = $('[data-acc-cambiar-des="lvega@tya.com.mx"]'); ok(!!ed, 'Hay botón "✏️ Cambiar desarrollos" en la ficha'); clic(ed); await espera();
   ok(!!$('[data-acc-des-modal] [data-acc-guardar-des]'), 'Se abre la ventana de desarrollos (sin botones de contraseña ni liga)');
   const chip = (nom) => [...window.document.querySelectorAll('[data-acc-des-modal] button')].find((b) => b.textContent.replace('✓ ', '').startsWith(nom) && b.textContent.includes('· TYA'));
   ok(chip('Kulkana').textContent.startsWith('✓') && !chip('Punto Sur').textContent.startsWith('✓'), 'Marcados: los activos; Punto Sur (suspendido) desmarcado');
