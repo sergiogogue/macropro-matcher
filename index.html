@@ -247,6 +247,18 @@ function abrirCotizador(clienteSbId, loteId, desarrolloSlug) {
   window.open(MACROCOTIZADOR_URL + "/cotizar" + (params.length ? "?" + params.join("&") : ""), "_blank");
 }
 // IMPORTANTE: usamos 'sb' (no 'supabase') para no colisionar con window.supabase (la librería)
+// ── IA SEGURA (16-dic-2026) ─────────────────────────────────────────────────
+// MacroPro YA NO llama a Anthropic desde el navegador ni guarda API key (antes viajaba en
+// localStorage y la veía cualquiera con acceso al equipo). Toda la IA pasa por el proxy de la
+// Landing (/api/ia-intelligence): exige la sesión de Supabase (@grupoguia.mx) y la llave vive en Netlify.
+const MP_IA_PROXY = "https://macrolotes.grupoguia.mx/api/ia-intelligence";
+try { localStorage.removeItem("macropro_api_key"); } catch(_) {}
+async function mpIA(body) {
+  let token = "";
+  try { const s = sb && (await sb.auth.getSession()); token = (s && s.data && s.data.session && s.data.session.access_token) || ""; } catch(_) {}
+  if (!token) throw new Error("Entra con tu usuario de MacroPro para usar la IA.");
+  return fetch(MP_IA_PROXY, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify(body) });
+}
 let sb = null;
 function initSupabase() {
   if (sb) return sb;
@@ -9002,10 +9014,8 @@ function MacroProMatcher({ sessionEmail } = {}) {
           ?`Estratega inmobiliario México. Rankea estos clientes por probabilidad de comprar uso "${subject.uso}" en ${subject.ciudad!=="Todas"?subject.ciudad:"México"}. Solo JSON.\nUSO: ${subject.uso}|Ciudad: ${subject.ciudad!=="Todas"?subject.ciudad:"Cualquiera"}\nCLIENTES (${topFinal.length}):\n${topFinal.map(c=>`${c.id}|${c.nombre}|${c.empresa||"-"}|${c.ciudad_interes?.join("/")||"-"}|${c.uso_interes?.join("/")||"-"}|${c.sup_min||0}-${c.sup_max||0}m²|${c.tipo_comprador||"-"}`).join("\n")}\nFORMATO JSON EXACTO:{"resultados":[{"id":"CLI-001","score":85,"match_label":"Match Excelente","razon_principal":"1 oracion","argumentos":["a1","a2","a3"],"objecion":"obj","respuesta_objecion":"resp","urgencia":"urg"}]}`
           :`Estratega inmobiliario México. Rankea estos clientes para el lote. Solo JSON.\nLOTE: ${subject.id}|${subject.nombre}|${subject.ciudad}|${lotUsos.join("/")}|${subject.sup_m2}m²|$${subject.precio_m2}/m²|${fmtM(subject.precio_total)}|${subject.fortaleza?.substring(0,100)}\nCLIENTES (${topFinal.length}):\n${topFinal.map(c=>`${c.id}|${c.nombre}|${c.empresa||"-"}|${c.ciudad_interes?.join("/")||"-"}|${c.uso_interes?.join("/")||"-"}|${c.sup_min||0}-${c.sup_max||0}m²|${c.tipo_comprador||"-"}`).join("\n")}\nFORMATO JSON EXACTO:{"resultados":[{"id":"CLI-001","score":85,"match_label":"Match Excelente","razon_principal":"1 oracion","argumentos":["a1","a2","a3"],"objecion":"obj","respuesta_objecion":"resp","urgencia":"urg"}]}`;
       }
-      const _k=localStorage.getItem("macropro_api_key");
-      if(!_k){setLoading(false);clearInterval(interval);setShowApiModal(true);return;}
-      const response=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":_k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-haiku-4-5-20251001",max_tokens:8000,messages:[{role:"user",content:prompt}]})});
-      if(!response.ok){const t=await response.text();let _msg="";try{_msg=((JSON.parse(t)||{}).error||{}).message||"";}catch(_){_msg=(t||"").slice(0,160);}if(response.status===401){localStorage.removeItem("macropro_api_key");throw new Error("API Key inválida. Recarga e ingresa tu key nuevamente.");}if(response.status===429)throw new Error("Demasiadas solicitudes. Espera un momento.");if(/credit balance/i.test(_msg))throw new Error("💳 Tu API key de Anthropic se quedó SIN saldo. Recarga créditos en platform.claude.com/settings/billing. Mientras tanto usa ⚡ Ver matches (gratis, sin IA).");throw new Error("Error HTTP "+response.status+(_msg?" · "+_msg:""));}
+      const response=await mpIA({model:"claude-haiku-4-5-20251001",max_tokens:8000,messages:[{role:"user",content:prompt}]});
+      if(!response.ok){const t=await response.text();let _msg="";try{_msg=((JSON.parse(t)||{}).error||{}).message||"";}catch(_){_msg=(t||"").slice(0,160);}if(response.status===401){throw new Error("Tu sesión venció. Sal y vuelve a entrar a MacroPro.");}if(response.status===403)throw new Error(_msg||"Tu cuenta no tiene acceso a la IA.");if(response.status===429)throw new Error("Demasiadas solicitudes. Espera un momento.");if(/credit balance/i.test(_msg))throw new Error("💳 La cuenta de IA de Grupo Guía se quedó sin saldo. Avisa a Dirección. Mientras tanto usa ⚡ Ver matches (gratis, sin IA).");throw new Error("Error HTTP "+response.status+(_msg?" · "+_msg:""));}
       if(!response)return;
       const data=await response.json();
       if(data.error) throw new Error(data.error.message||JSON.stringify(data.error));
@@ -15127,8 +15137,6 @@ function MacroProMatcher({ sessionEmail } = {}) {
     // a partir del entorno DENUE ya consultado. Reusa la API key de la app.
     const analizarEntornoIA = async (data, ancla) => {
       if(!data) return;
-      const _k = localStorage.getItem("macropro_api_key");
-      if(!_k){ setShowApiModal(true); return; }
       setDenueIALoading(true); setDenueIA("");
       try {
         const cats = (data.categorias||[]).map(c=>`${c.label}: ${c.count}`).join(", ");
@@ -15147,8 +15155,8 @@ Devuelve SOLO el texto (sin markdown, sin títulos), en 2 o 3 párrafos cortos e
 1) Qué tipo de zona es y su nivel de servicios/consolidación.
 2) Beneficios concretos para vivir o invertir (plusvalía, comodidad, conveniencia).
 3) Un cierre breve orientado a la venta.`;
-        const response = await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":_k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-haiku-4-5-20251001",max_tokens:1200,messages:[{role:"user",content:prompt}]})});
-        if(!response.ok){ const t=await response.text(); let _msg="";try{_msg=((JSON.parse(t)||{}).error||{}).message||"";}catch(_){_msg=(t||"").slice(0,160);} if(response.status===401){localStorage.removeItem("macropro_api_key");throw new Error("API Key inválida. Recarga e ingresa tu key.");} if(response.status===429) throw new Error("Demasiadas solicitudes, intenta en un momento.");if(/credit balance/i.test(_msg))throw new Error("💳 API key de Anthropic SIN saldo. Recarga en platform.claude.com/settings/billing."); throw new Error("Error HTTP "+response.status+(_msg?" · "+_msg:"")); }
+        const response = await mpIA({model:"claude-haiku-4-5-20251001",max_tokens:1200,messages:[{role:"user",content:prompt}]});
+        if(!response.ok){ const t=await response.text(); let _msg="";try{_msg=((JSON.parse(t)||{}).error||{}).message||"";}catch(_){_msg=(t||"").slice(0,160);} if(response.status===401){throw new Error("Tu sesión venció. Sal y vuelve a entrar a MacroPro.");} if(response.status===403) throw new Error(_msg||"Tu cuenta no tiene acceso a la IA."); if(response.status===429) throw new Error("Demasiadas solicitudes, intenta en un momento.");if(/credit balance/i.test(_msg))throw new Error("💳 La cuenta de IA de Grupo Guía se quedó sin saldo. Avisa a Dirección."); throw new Error("Error HTTP "+response.status+(_msg?" · "+_msg:"")); }
         const d = await response.json();
         if(d.error) throw new Error(d.error.message||"Error IA");
         const txt = (d.content?.find(b=>b.type==="text")?.text||"").trim();
@@ -15807,8 +15815,6 @@ Devuelve SOLO el texto (sin markdown, sin títulos), en 2 o 3 párrafos cortos e
       return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
     };
     const iaAnalisisProspecto = async (lot, p, cli, crm) => {
-      const _k = localStorage.getItem("macropro_api_key");
-      if(!_k){ setShowApiModal(true); return; }
       setAnalisisTarget({lot,p,cli,crm});
       setAnalisisResult(null);
       setAnalisisLoading(true);
@@ -15882,16 +15888,13 @@ Respuesta: [respuesta exacta, conversacional]
 📊 POSICIONAMIENTO
 [1-2 líneas: cómo se posiciona este lote vs lo que existe en la zona, con dato específico]`;
 
-        const res = await fetch("https://api.anthropic.com/v1/messages",{
-          method:"POST",
-          headers:{"Content-Type":"application/json","x-api-key":_k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-          body:JSON.stringify({model:"claude-haiku-4-5-20251001",max_tokens:1200,messages:[{role:"user",content:prompt}]})
-        });
+        const res = await mpIA({model:"claude-haiku-4-5-20251001",max_tokens:1200,messages:[{role:"user",content:prompt}]});
         if(!res.ok){
           let _msg="";try{_msg=((JSON.parse(await res.clone().text())||{}).error||{}).message||"";}catch(_){}
-          if(res.status===401){localStorage.removeItem("macropro_api_key");throw new Error("API Key inválida.");}
+          if(res.status===401){throw new Error("Tu sesión venció. Sal y vuelve a entrar a MacroPro.");}
+          if(res.status===403) throw new Error(_msg||"Tu cuenta no tiene acceso a la IA.");
           if(res.status===429) throw new Error("Demasiadas solicitudes. Espera un momento.");
-          if(/credit balance/i.test(_msg))throw new Error("💳 API key de Anthropic SIN saldo. Recarga en platform.claude.com/settings/billing.");
+          if(/credit balance/i.test(_msg))throw new Error("💳 La cuenta de IA de Grupo Guía se quedó sin saldo. Avisa a Dirección.");
           throw new Error("Error HTTP "+res.status+(_msg?" · "+_msg:""));
         }
         const data = await res.json();
@@ -26187,7 +26190,7 @@ Respuesta: [respuesta exacta, conversacional]
           <div style={{width:30,height:30,background:B.gold,borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,fontWeight:800,color:B.navy}}>M</div>
           <span style={s.navLogoText}>Macro<span style={s.navGold}>Pro</span></span>
           <span style={{fontSize:11,color:B.grey3,fontWeight:500,marginLeft:2}}>by Grupo Guía</span>
-          <span style={{fontSize:9,color:"#16a34a",fontWeight:800,marginLeft:6,background:"#dcfce7",padding:"1px 5px",borderRadius:4}}>v6.17</span>
+          <span style={{fontSize:9,color:"#16a34a",fontWeight:800,marginLeft:6,background:"#dcfce7",padding:"1px 5px",borderRadius:4}}>v6.18</span>
         </div>
         <div style={s.navLinks}>
           {/* Back-Office "Option Engine" (2026-11-05): menú reducido a Inicio, Opción/Captación, Documentos, Admin.
@@ -26199,7 +26202,6 @@ Respuesta: [respuesta exacta, conversacional]
           ))}
           <button title="Crear una carta oferta desde cero" style={{...s.navBtn(false),background:B.gold,color:B.navy,fontWeight:800}} onClick={()=>setWizardCO({})}>➕ Nueva Carta Oferta</button>
           <SyncIndicator syncAuto={syncAuto} onToggle={()=>setSyncAuto(v=>!v)}/>
-          <button onClick={()=>{setApiKeyInput(localStorage.getItem("macropro_api_key")||"");setShowApiModal(true);}} style={{padding:"7px 10px",borderRadius:8,border:"none",cursor:"pointer",background:"transparent",color:apiKey?"#22c55e":"#ef4444",fontSize:13,fontWeight:700,fontFamily:"'DM Sans',sans-serif"}} title={apiKey?"API Key configurada ✓":"Sin API Key — click para configurar"}>{apiKey?"🔑":"⚠️"}</button>
           <button onClick={()=>setShowNotifModal(true)} style={{position:"relative",padding:"7px 10px",borderRadius:8,border:"none",cursor:"pointer",background:"transparent",color:notifActs.length>0?"#ef4444":B.grey3,fontSize:16,fontFamily:"'DM Sans',sans-serif",display:"flex",alignItems:"center"}} title={notifActs.length>0?`${notifActs.length} actividad(es) urgente(s)`:"Sin actividades urgentes"}>
             🔔
             {notifActs.length>0&&<span style={{position:"absolute",top:4,right:4,background:"#ef4444",color:"#fff",borderRadius:"50%",width:16,height:16,fontSize:9,fontWeight:800,display:"flex",alignItems:"center",justifyContent:"center",border:"1.5px solid "+B.navy}}>{notifActs.length>9?"9+":notifActs.length}</span>}

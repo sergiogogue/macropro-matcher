@@ -5,6 +5,16 @@
 > desde una sola fuente. **No se cambió el número** para no arriesgar; pendiente
 > de decisión.
 
+## 2026-12-16 · v6.18 · 🔒 IA sin API key en el navegador
+- Las 3 llamadas de IA (ranking de clientes/lotes, análisis de entorno DENUE y análisis de prospecto) ya NO van
+  directo a `api.anthropic.com` con la llave guardada en el navegador: pasan por el proxy de la Landing
+  `https://macrolotes.grupoguia.mx/api/ia-intelligence` (helper `mpIA`), que exige la sesión de Supabase
+  @grupoguia.mx y guarda la llave en Netlify. Al abrir la app se borra `macropro_api_key` del localStorage.
+- Se quitó el botón 🔑/⚠️ de la barra (la ventana de API key quedó sin acceso).
+- Se eliminó `netlify/functions/claude.js`: era un proxy ABIERTO (sin login, CORS `*`, cualquier modelo) que nadie usaba.
+- Validación: `scripts/validate.js` OK; `scripts/smoke_mount.js` da el mismo resultado antes y después (sus fallas
+  son previas y no tocan la IA). Proxy en producción verificado: CORS para github.io = 204; sin sesión = 401.
+
 ## 2026-12-15 · v6.17 · 🔐 Accesos por Desarrollador → Desarrollo → personas
 - Navegador de 3 columnas (desarrollador → desarrollo → personas); recuerda la última selección.
 - Ficha completa de cada persona (panel derecho): **Datos** (nombre, teléfono, puesto, puede publicar, notas;
