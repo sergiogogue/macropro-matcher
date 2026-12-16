@@ -54,6 +54,20 @@ exportación a PDF/PPTX/iCal y sincronización con Supabase. Está construido co
 5. **Validar siempre con harness jsdom, no solo con Babel.** Babel puede pasar y el runtime crashear
    por scope de hooks. La app debe montar sin crash.
 
+## 🛑 REGLA MAESTRA · IMPLEMENTACIÓN TRANSVERSAL (Dirección, 16-dic-2026 · obligatoria y permanente)
+
+**Una mejora local debe convertirse en una mejora global del ecosistema, siempre que sea aplicable.** Este repositorio es parte del
+ecosistema Grupo Guía Macrolotes (Landing + Intelligence + funciones, MacroPro, MacroCotizador; una sola base Supabase). Protocolo
+completo (fuente única, no se copia aquí): `docs/master/PROTOCOLO_IMPLEMENTACION_TRANSVERSAL.md` en `sergiogogue/grupoguiamacrolotes-landing`.
+
+1. **Antes:** análisis de impacto en TODO el ecosistema (los 3 repositorios, base de datos, crons, PDF, auditorías) y funcionalidades equivalentes.
+2. **Durante:** centralizar reglas y componentes; sin duplicados, versiones paralelas ni parches temporales. Homologar ≠ homogenizar:
+   se conservan la estrategia y la configuración propias de cada desarrollo o unidad.
+3. **Antes de decir "terminado":** pruebas funcionales y de regresión, sin inconsistencias entre módulos, documentación al día y
+   verificación en el entorno desplegado cuando corresponda.
+4. **Al cerrar:** reporte de cumplimiento (mejora · identificados · actualizados · pruebas · excepciones · pendientes · **% real**;
+   nunca 100 % sin evidencia; un bloqueo se dice y se propone solución, nada se omite en silencio).
+
 ## Lecciones del proyecto (no repetir errores)
 
 - **Hooks (`useState`/`useEffect`) van en el cuerpo del componente (depth=1)**, nunca dentro de
