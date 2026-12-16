@@ -2,6 +2,59 @@
 
 Guía para Claude Code al trabajar en este repositorio. Léela completa antes de editar.
 
+# 🛑 REGLA MAESTRA OBLIGATORIA — IMPLEMENTACIÓN TRANSVERSAL DE MEJORAS
+(Dirección, 16-dic-2026. Permanente y obligatoria. Forma parte de los criterios de aceptación de TODO trabajo. Copia idéntica en `macropro-matcher/CLAUDE.md`, `grupoguiamacrolotes-landing/CLAUDE.md` y `docs/master/MASTER_CONTEXT.md`: si cambias una, cambia las tres.)
+
+**PRINCIPIO RECTOR: UNA MEJORA LOCAL DEBE CONVERTIRSE EN UNA MEJORA GLOBAL DEL ECOSISTEMA, SIEMPRE QUE SEA APLICABLE.**
+
+Cualquier mejora, corrección, optimización, actualización o nueva funcionalidad se aplica obligatoriamente en todo el ecosistema donde resulte funcionalmente aplicable, **sin que Dirección tenga que pedirlo de nuevo**.
+
+### 1. Antes de implementar
+- Identificar todos los sistemas, módulos, componentes, páginas, desarrollos, dashboards, procesos y dependencias que puedan verse afectados o beneficiados.
+- Analizar el impacto transversal. Identificar funcionalidades equivalentes que deban actualizarse.
+- Verificar que la implementación sea compatible con la arquitectura existente.
+
+### 2. Implementación integral
+- No hacer mejoras aisladas cuando deban aplicarse al resto del ecosistema.
+- Centralizar componentes, funciones, reglas de negocio y estándares siempre que sea técnicamente viable.
+- Evitar duplicidades, inconsistencias, versiones paralelas y soluciones temporales.
+- Mantener homologados diseño, experiencia de usuario, lógica operativa, indicadores, seguridad y calidad de datos.
+- Conservar las particularidades, estrategias, configuraciones y necesidades específicas de cada desarrollo, departamento o módulo. **Homologar el sistema no significa homogenizar la estrategia ni la información particular de cada unidad de negocio.**
+
+### 3. Validación obligatoria (nada está terminado hasta comprobar que)
+- Se identificaron todos los componentes afectados y se implementó en todos los lugares correspondientes.
+- Se hicieron pruebas funcionales y de regresión, y no se afectaron funcionalidades existentes.
+- No hay inconsistencias entre módulos.
+- Se actualizó la documentación correspondiente.
+- Se verificó en el entorno desplegado, cuando corresponda.
+
+### 4. Reporte de cumplimiento (al terminar cada implementación; también va en la descripción del PR)
+1. Mejora realizada.
+2. Sistemas y módulos identificados.
+3. Sistemas y módulos actualizados.
+4. Pruebas realizadas y resultados.
+5. Excepciones y justificación técnica.
+6. Pendientes, riesgos o bloqueos.
+7. Porcentaje real de implementación transversal.
+
+**No declarar 100 % sin evidencia verificable. No inventar resultados ni dar por ejecutado lo que solo se planeó.** Si una limitación técnica, de acceso, seguridad o compatibilidad impide aplicar una mejora, informarlo expresamente y presentar una solución. No omitir en silencio ningún componente.
+
+### 5. Mapa del ecosistema para el análisis de impacto
+Mapa detallado de flujos: `docs/conocimiento-macrolotes/05-Conexiones-entre-plataformas.md` (en ambos repos).
+
+| Sistema | Dónde vive | Revisar cuando cambies… |
+|---|---|---|
+| **MacroPro** (CRM interno) | repo `macropro-matcher`: `index.html` (app completa), `captar.html`, `service-worker.js` | captaciones, inventario, clientes, cartas oferta, compartir, sincronización |
+| **Landing** (sitio y zonas privadas) | repo `grupoguiamacrolotes-landing`: `src/` (React/Vite), `netlify/functions/`, `netlify/lib/` | fichas, inventario público, portales, correos/WhatsApp, permisos |
+| **GG-IA** (asistente y bot de WhatsApp) | Landing: `/asistente`, `guia-agente`, webhook de WhatsApp | datos de lotes/clientes que consulta, tonos y reglas de envío |
+| **Intelligence** | Landing: `public/intelligence.html` | indicadores, valuador, reportes |
+| **Supabase** (base única compartida) | tablas, vistas `v_landing_*`, triggers, RPC | cualquier dato: un cambio de esquema afecta a las 4 apps |
+| **MacroCotizador** (única fuente de precios) | RPC `admin_set_precio_lote` + candado `lotes_bloquea_precio` | cualquier precio: nadie más escribe precios |
+
+**Piezas únicas (usar estas, no copiarlas):** ficha técnica → `FichaTecnicaUniversal.jsx` + `src/lib/fichaPrint.js` (Landing); alta de lotes → `netlify/lib/lote-alta.mjs` (Landing); precios → `admin_set_precio_lote`; id de lote → minúscula (`loteKey` en MacroPro, `siguienteClaveCR` en la Landing); botones de compartir → `ShareButtons` (MacroPro); envíos automáticos → solo funciones de la Landing.
+
+---
+
 ## Qué es MacroPro
 
 CRM inmobiliario de Grupo Guía para macrolotes/desarrollos. Es un **motor de matching**

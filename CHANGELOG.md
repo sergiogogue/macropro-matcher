@@ -5,6 +5,12 @@
 > desde una sola fuente. **No se cambió el número** para no arriesgar; pendiente
 > de decisión.
 
+## 2026-12-16 · Regla Maestra de implementación transversal (solo documentación)
+- Dirección fijó la **Regla Maestra**: toda mejora se aplica en todo el ecosistema donde aplique (MacroPro · Landing · GG-IA ·
+  Intelligence · Supabase · MacroCotizador), con validación, documentación y reporte de cumplimiento con % real.
+- Quedó en `CLAUDE.md` (inicio), `AUDITORIA_MACROPRO.md`, `COMO_ACTUALIZAR.md` y `.github/pull_request_template.md`.
+  Copia idéntica en la Landing (`CLAUDE.md` y `docs/master/MASTER_CONTEXT.md`). Sin cambios en `index.html`.
+
 ## 2026-12-16 · v6.18 · 🔒 IA sin API key en el navegador
 - Las 3 llamadas de IA (ranking de clientes/lotes, análisis de entorno DENUE y análisis de prospecto) ya NO van
   directo a `api.anthropic.com` con la llave guardada en el navegador: pasan por el proxy de la Landing

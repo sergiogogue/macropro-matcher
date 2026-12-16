@@ -3,6 +3,12 @@
 _Para revisión/auditoría por Claude · repo `sergiogogue/macropro-matcher` · `main` · generado 2026-08-13_
 _Basado en lectura directa del código (`index.html`, ~19,260 líneas)._
 
+> 🛑 **Criterio de aceptación transversal (Regla Maestra, Dirección 16-dic-2026 — texto completo en `CLAUDE.md`).**
+> Ninguna mejora se da por terminada si no se verifica: ☐ componentes afectados identificados en todo el ecosistema
+> (MacroPro · Landing · GG-IA · Intelligence · Supabase · MacroCotizador) · ☐ aplicada en todos los lugares que corresponde ·
+> ☐ pruebas funcionales y de regresión · ☐ sin inconsistencias entre módulos · ☐ documentación actualizada ·
+> ☐ verificada en el entorno desplegado · ☐ reporte de cumplimiento con % real (sin declarar 100 % sin evidencia).
+
 ---
 
 ## 0. Arquitectura general
