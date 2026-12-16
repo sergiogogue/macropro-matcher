@@ -4,11 +4,7 @@ Guía rápida para publicar una versión nueva desde la web de GitHub.
 **Regla de oro:** cada app es UN archivo en este repo. Actualizar = reemplazar ese
 archivo con el mismo nombre y confirmar a `main`. GitHub Pages publica solo en ~1 min.
 
-> 🛑 **Criterio de aceptación transversal (Regla Maestra, Dirección 16-dic-2026 — texto completo en `CLAUDE.md`).**
-> Ninguna mejora se da por terminada si no se verifica: ☐ componentes afectados identificados en todo el ecosistema
-> (MacroPro · Landing · GG-IA · Intelligence · Supabase · MacroCotizador) · ☐ aplicada en todos los lugares que corresponde ·
-> ☐ pruebas funcionales y de regresión · ☐ sin inconsistencias entre módulos · ☐ documentación actualizada ·
-> ☐ verificada en el entorno desplegado · ☐ reporte de cumplimiento con % real (sin declarar 100 % sin evidencia).
+> 🛑 **Criterio de aceptación:** toda entrega cumple la Regla Maestra de implementación transversal — resumen en `CLAUDE.md`; texto único y mapa del ecosistema en la Landing (`CLAUDE.md` bloque 🛑 y `docs/master/REGLA_TRANSVERSAL.md`).
 
 ## Qué archivo es cada app
 
