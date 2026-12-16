@@ -3,6 +3,8 @@
 _Para revisión/auditoría por Claude · repo `sergiogogue/macropro-matcher` · `main` · generado 2026-08-13_
 _Basado en lectura directa del código (`index.html`, ~19,260 líneas)._
 
+> 🛑 **Criterio de aceptación:** toda entrega cumple la Regla Maestra de implementación transversal — resumen en `CLAUDE.md`; texto único y mapa del ecosistema en la Landing (`CLAUDE.md` bloque 🛑 y `docs/master/REGLA_TRANSVERSAL.md`).
+
 ---
 
 ## 0. Arquitectura general

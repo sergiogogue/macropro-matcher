@@ -4,6 +4,8 @@ Guía rápida para publicar una versión nueva desde la web de GitHub.
 **Regla de oro:** cada app es UN archivo en este repo. Actualizar = reemplazar ese
 archivo con el mismo nombre y confirmar a `main`. GitHub Pages publica solo en ~1 min.
 
+> 🛑 **Criterio de aceptación:** toda entrega cumple la Regla Maestra de implementación transversal — resumen en `CLAUDE.md`; texto único y mapa del ecosistema en la Landing (`CLAUDE.md` bloque 🛑 y `docs/master/REGLA_TRANSVERSAL.md`).
+
 ## Qué archivo es cada app
 
 | App | Archivo en el repo | Se abre en |

@@ -5,6 +5,11 @@
 > desde una sola fuente. **No se cambió el número** para no arriesgar; pendiente
 > de decisión.
 
+## 2026-12-16 · Regla Maestra: protocolos y plantilla de PR (solo documentación)
+- `AUDITORIA_MACROPRO.md` y `COMO_ACTUALIZAR.md` apuntan a la Regla Maestra como criterio de aceptación; nueva
+  `.github/pull_request_template.md` con el reporte de cumplimiento. Texto único de la regla: Landing (`CLAUDE.md` 🛑 y
+  `docs/master/REGLA_TRANSVERSAL.md`). Sin cambios en `index.html`.
+
 ## 2026-12-16 · Regla transversal + retiro de copia vieja
 - `CLAUDE.md`: la regla maestra (agregada en #240) apunta a su texto único y al mapa del ecosistema de la Landing (`docs/master/REGLA_TRANSVERSAL.md`).
 - Primera aplicación: se retira `index (40).html`, copia de v6.17 subida por error el 15-dic (PR #238) que GitHub Pages publicaba y seguía pidiendo API key de Anthropic en el navegador. Nada la referenciaba.
