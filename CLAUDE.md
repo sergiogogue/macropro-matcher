@@ -12,6 +12,8 @@ Guía para Claude Code al trabajar en este repositorio. Léela completa antes de
 4. **Reporte de cumplimiento** al terminar: mejora; sistemas/módulos identificados; actualizados; pruebas y resultados; excepciones con justificación; pendientes/riesgos/bloqueos; **% real de implementación transversal**. Nunca declarar 100% sin evidencia verificable; no inventar resultados.
 5. Si una limitación técnica/acceso/seguridad impide aplicar una mejora en algún componente, **infórmalo explícitamente** y propón solución — nunca omitir en silencio.
 
+> Texto único de la regla: bloque 🛑 de `CLAUDE.md` en `sergiogogue/grupoguiamacrolotes-landing`; mapa del ecosistema, equivalencias y formato del reporte en su `docs/master/REGLA_TRANSVERSAL.md`. Si la regla cambia, se sincroniza aquí en el mismo trabajo.
+
 ## Qué es MacroPro
 
 CRM inmobiliario de Grupo Guía para macrolotes/desarrollos. Es un **motor de matching**

@@ -5,6 +5,10 @@
 > desde una sola fuente. **No se cambió el número** para no arriesgar; pendiente
 > de decisión.
 
+## 2026-12-16 · Regla transversal + retiro de copia vieja
+- Se incorpora la REGLA MAESTRA de implementación transversal (Dirección, 16-dic) en `CLAUDE.md`.
+- Primera aplicación: se retira `index (40).html`, copia de v6.17 subida por error el 15-dic (PR #238) que GitHub Pages publicaba y seguía pidiendo API key de Anthropic en el navegador. Nada la referenciaba.
+
 ## 2026-12-16 · v6.18 · 🔒 IA sin API key en el navegador
 - Las 3 llamadas de IA (ranking de clientes/lotes, análisis de entorno DENUE y análisis de prospecto) ya NO van
   directo a `api.anthropic.com` con la llave guardada en el navegador: pasan por el proxy de la Landing
