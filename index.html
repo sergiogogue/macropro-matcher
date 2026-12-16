@@ -2504,7 +2504,7 @@ function MultimediaLote({ lot, onToast }){
     return "";
   };
   const subirUno=async(file,k,carpeta,okRe,msg)=>{ if(!file) return; if(!okRe.test(file.name)){ toast(msg); return; }
-    if(k==="plano_url"){ const no=await revisarPlano(file); if(no){ toast(no); try{ window.alert(no); }catch(_){} return; } }
+    if(k==="plano_url"){ const no=await revisarPlano(file); if(no){ let ok=true; try{ ok=window.confirm(no+"\n\n¿De todos modos subir este archivo como plano del predio? (Acepta si de verdad es el plano.)"); }catch(_){ ok=true; } if(!ok){ toast("Subida cancelada"); return; } } }
     setSubiendo(carpeta); try{ const url=await subir(file,carpeta); set(k,url); toast("✅ Subido · falta 💾 Guardar ficha"); }
     catch(e){ toast("No se pudo subir: "+((e&&e.message)||e)); } finally{ setSubiendo(""); } };
   // KMZ/KML → la Landing (kmz-poligono) lee el perímetro y su centro: el mapa dibuja el predio exacto.
