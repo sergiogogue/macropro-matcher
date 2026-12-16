@@ -2472,6 +2472,30 @@ function MultimediaLote({ lot, onToast }){
   React.useEffect(()=>{ if(!(MP_MEDIA.draft[id]&&MP_MEDIA.draft[id].cargado)) cargarNube(); },[id]);
   const cambios=orig!==null&&JSON.stringify(m)!==orig;
   const set=(k,v)=>setM(p=>({...p,[k]:v}));
+  // 🔗 AUTO-GUARDADO (Dirección 16-dic-2026): toda subida/cambio de media se guarda al
+  // instante en landing_lote_meta, sin depender del botón "💾 Guardar ficha". Así "Subido"
+  // = "Guardado" de verdad y la Landing lo refleja solo. El botón Guardar queda de respaldo.
+  const autoguardarMedia=async(mm)=>{
+    if(!id||id!==id.toLowerCase()) return false;
+    try{
+      let quien=""; try{ const u=await window.sb.auth.getUser(); quien=(u&&u.data&&u.data.user&&u.data.user.email)||""; }catch(e){}
+      const ahora=new Date().toISOString();
+      const fila={ lote_id:id, fotos_urls:mm.fotos_urls||[], portada_url:mm.portada_url||null, video_url:(mm.video_url||"").trim()||null, plano_url:mm.plano_url||null, kmz_url:mm.kmz_url||null, maps_url:(mm.maps_url||"").trim()||null, uso_suelo_url:mm.uso_suelo_url||null, presentacion_url:mm.presentacion_url||null, media_actualizado_at:ahora, media_actualizado_por:quien||null, updated_at:ahora };
+      if(Array.isArray(mm.poligono)&&mm.poligono.length>=3) fila.poligono=mm.poligono;
+      const {error}=await window.sb.from("landing_lote_meta").upsert(fila,{onConflict:"lote_id"});
+      if(error) throw error;
+      try{ setOrig(JSON.stringify({...mm,media_actualizado_at:ahora,media_actualizado_por:quien})); }catch(_){}
+      return true;
+    }catch(e){ return false; }
+  };
+  // Aplica un cambio al estado y lo guarda al instante; el toast refleja el resultado real.
+  const aplicarYGuardar=async(fn,msgOk)=>{
+    const cur=(MP_MEDIA.draft[id]&&MP_MEDIA.draft[id].m)||vacio;
+    const next=typeof fn==="function"?fn(cur):fn; mpMediaSet(id,{m:next});
+    const ok=await autoguardarMedia(next);
+    toast(ok?(msgOk||"💾 Guardado ✓"):"⚠ Se subió pero NO se pudo guardar (revisa tu permiso de admin o usa 💾 Guardar ficha).");
+    return ok;
+  };
   // Sube un archivo al bucket central y regresa su URL pública.
   const subir=async(file,carpeta)=>{
     if(file.size>50*1024*1024) throw new Error(file.name+" pesa más de 50 MB");
@@ -2486,8 +2510,7 @@ function MultimediaLote({ lot, onToast }){
   };
   const subirFotos=async(files)=>{ const arr=Array.from(files||[]).filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic)$/i.test(f.name)); if(!arr.length){ toast("⚠ Elige fotos (JPG, PNG o WEBP)"); return; }
     setSubiendo("fotos"); try{ const nuevas=[]; for(const f of arr){ nuevas.push(await subir(f,"fotos")); }
-      setM(p=>{ const fotos=[...p.fotos_urls,...nuevas]; return {...p,fotos_urls:fotos,portada_url:p.portada_url||fotos[0]||""}; });
-      toast("📷 "+nuevas.length+" foto(s) subida(s) · falta 💾 Guardar ficha"); }
+      await aplicarYGuardar(p=>{ const fotos=[...p.fotos_urls,...nuevas]; return {...p,fotos_urls:fotos,portada_url:p.portada_url||fotos[0]||""}; }, "📷 "+nuevas.length+" foto(s) guardada(s) ✓"); }
     catch(e){ toast("No se pudo subir: "+((e&&e.message)||e)); } finally{ setSubiendo(""); } };
   // 📐 PLANO = solo el dibujo del predio (Dirección 2026-11-26): se subían fichas, brochures y capturas de
   // pantalla y en la Landing salía una hoja azul donde va el plano. Se revisa el nombre y, si es PDF, sus hojas y su texto.
@@ -2505,19 +2528,22 @@ function MultimediaLote({ lot, onToast }){
   };
   const subirUno=async(file,k,carpeta,okRe,msg)=>{ if(!file) return; if(!okRe.test(file.name)){ toast(msg); return; }
     if(k==="plano_url"){ const no=await revisarPlano(file); if(no){ let ok=true; try{ ok=window.confirm(no+"\n\n¿De todos modos subir este archivo como plano del predio? (Acepta si de verdad es el plano.)"); }catch(_){ ok=true; } if(!ok){ toast("Subida cancelada"); return; } } }
-    setSubiendo(carpeta); try{ const url=await subir(file,carpeta); set(k,url); toast("✅ Subido · falta 💾 Guardar ficha"); }
+    setSubiendo(carpeta); try{ const url=await subir(file,carpeta); await aplicarYGuardar(p=>({...p,[k]:url}), "✅ Subido y guardado ✓"); }
     catch(e){ toast("No se pudo subir: "+((e&&e.message)||e)); } finally{ setSubiendo(""); } };
   // KMZ/KML → la Landing (kmz-poligono) lee el perímetro y su centro: el mapa dibuja el predio exacto.
   const subirKmz=async(file)=>{ if(!file) return; if(!/\.(kmz|kml)$/i.test(file.name)){ toast("⚠ Debe ser un archivo .kmz o .kml"); return; }
     setSubiendo("kmz");
-    try{ const url=await subir(file,"kmz"); set("kmz_url",url);
+    try{ const url=await subir(file,"kmz");
+      let pol=null;
       try{ const r=await fetch(LANDING_URL+"/.netlify/functions/kmz-poligono",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url})}); const d=await r.json().catch(()=>({}));
-        if(d&&d.ok&&Array.isArray(d.poligono)){ set("poligono",d.poligono); toast("✅ KMZ subido · polígono detectado ("+d.poligono.length+" puntos) · falta 💾 Guardar ficha"); }
+        if(d&&d.ok&&Array.isArray(d.poligono)) pol=d.poligono;
         else toast("⚠ KMZ subido, pero no se encontró el polígono: "+((d&&d.error)||"revisa el archivo")); }
-      catch(e){ toast("⚠ KMZ subido; no se pudo leer el polígono ahora"); } }
+      catch(e){ /* el polígono se intenta aparte */ }
+      await aplicarYGuardar(p=>({...p, kmz_url:url, ...(pol?{poligono:pol}:{})}), pol?("✅ KMZ + polígono ("+pol.length+" pts) guardado ✓"):"✅ KMZ guardado ✓");
+    }
     catch(e){ toast("No se pudo subir: "+((e&&e.message)||e)); } finally{ setSubiendo(""); } };
-  const mover=(i,d)=>setM(p=>{ const a=[...p.fotos_urls]; const j=i+d; if(j<0||j>=a.length) return p; [a[i],a[j]]=[a[j],a[i]]; return {...p,fotos_urls:a}; });
-  const quitarFoto=(i)=>setM(p=>{ const a=p.fotos_urls.filter((_,k)=>k!==i); const quitada=p.fotos_urls[i]; return {...p,fotos_urls:a,portada_url:p.portada_url===quitada?(a[0]||""):p.portada_url}; });
+  const mover=(i,d)=>{ const a=[...m.fotos_urls]; const j=i+d; if(j<0||j>=a.length) return; aplicarYGuardar(p=>{ const b=[...p.fotos_urls]; [b[i],b[j]]=[b[j],b[i]]; return {...p,fotos_urls:b}; }, "✓ Orden guardado"); };
+  const quitarFoto=(i)=>aplicarYGuardar(p=>{ const a=p.fotos_urls.filter((_,k)=>k!==i); const quitada=p.fotos_urls[i]; return {...p,fotos_urls:a,portada_url:p.portada_url===quitada?(a[0]||""):p.portada_url}; }, "🗑 Foto quitada y guardado ✓");
   const guardar=async()=>{
     if(m.video_url&&!mediaEsVideo(m.video_url)){ toast("⚠ El video debe ser una liga de YouTube o Vimeo"); return; }
     if(m.maps_url&&!mediaEsMaps(m.maps_url)){ toast("⚠ La liga de Maps debe ser de Google Maps (maps.app.goo.gl o google.com/maps)"); return; }
@@ -2544,7 +2570,7 @@ function MultimediaLote({ lot, onToast }){
       {m[k]?<a href={m[k]} target="_blank" rel="noopener noreferrer" style={{fontSize:12,fontWeight:800,color:"#1d4ed8",textDecoration:"none"}}>✅ Ver {etiqueta} ↗</a>:<span style={{fontSize:12,color:B.grey4}}>Sin {etiqueta}</span>}
       <label style={{...bt("#eff6ff","#1d4ed8","#bfdbfe"),cursor:subiendo?"wait":"pointer"}}>{subiendo===carpeta?"Subiendo…":(m[k]?"Reemplazar":"⬆️ Subir")}
         <input data-media-input={carpeta} type="file" hidden accept={accept} disabled={!!subiendo} onChange={e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; subirUno(f,k,carpeta,okRe,msg); }}/></label>
-      {m[k]&&<button onClick={()=>set(k,"")} style={bt("#fff","#dc2626","#fecaca")}>Quitar</button>}
+      {m[k]&&<button onClick={()=>aplicarYGuardar(p=>({...p,[k]:""}), "🗑 Quitado y guardado ✓")} style={bt("#fff","#dc2626","#fecaca")}>Quitar</button>}
     </div>);
   if(cargando) return <div style={{padding:16,fontSize:13,color:B.grey4}}>Cargando multimedia…</div>;
   if(err) return <div data-media-error style={{padding:14,borderRadius:10,background:"#fef2f2",border:"1px solid #fecaca",color:"#b91c1c",fontSize:13,fontWeight:700}}>⚠ {err}</div>;
@@ -2573,7 +2599,7 @@ function MultimediaLote({ lot, onToast }){
                 {m.portada_url===u&&<span style={{position:"absolute",top:4,left:4,fontSize:9,fontWeight:900,color:B.navy,background:B.gold,borderRadius:5,padding:"2px 6px",letterSpacing:0.4}}>PORTADA</span>}
                 <img src={u} alt={"Foto "+(i+1)} style={{width:"100%",height:84,objectFit:"cover",display:"block"}}/>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"4px 5px",gap:2}}>
-                  <button title="Usar como portada" onClick={()=>set("portada_url",u)} style={{border:"none",background:"transparent",cursor:"pointer",fontSize:13}}>{m.portada_url===u?"⭐":"☆"}</button>
+                  <button title="Usar como portada" onClick={()=>aplicarYGuardar(p=>({...p,portada_url:u}), "⭐ Portada guardada ✓")} style={{border:"none",background:"transparent",cursor:"pointer",fontSize:13}}>{m.portada_url===u?"⭐":"☆"}</button>
                   <span><button title="Mover a la izquierda" onClick={()=>mover(i,-1)} style={{border:"none",background:"transparent",cursor:"pointer",fontSize:12}}>◀</button><button title="Mover a la derecha" onClick={()=>mover(i,1)} style={{border:"none",background:"transparent",cursor:"pointer",fontSize:12}}>▶</button></span>
                   <button title="Quitar" onClick={()=>quitarFoto(i)} style={{border:"none",background:"transparent",cursor:"pointer",fontSize:12,color:"#dc2626",fontWeight:800}}>✕</button>
                 </div>
@@ -2595,7 +2621,7 @@ function MultimediaLote({ lot, onToast }){
             {m.kmz_url?<a href={m.kmz_url} target="_blank" rel="noopener noreferrer" style={{fontSize:12,fontWeight:800,color:"#1d4ed8",textDecoration:"none"}}>✅ Ver KMZ ↗</a>:<span style={{fontSize:12,color:B.grey4}}>Sin KMZ</span>}
             <label style={{...bt("#eff6ff","#1d4ed8","#bfdbfe"),cursor:subiendo?"wait":"pointer"}}>{subiendo==="kmz"?"Subiendo…":(m.kmz_url?"Reemplazar":"⬆️ Subir")}
               <input data-media-input="kmz" type="file" hidden accept=".kmz,.kml" disabled={!!subiendo} onChange={e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; subirKmz(f); }}/></label>
-            {m.kmz_url&&<button onClick={()=>set("kmz_url","")} style={bt("#fff","#dc2626","#fecaca")}>Quitar</button>}
+            {m.kmz_url&&<button onClick={()=>aplicarYGuardar(p=>({...p,kmz_url:""}), "🗑 KMZ quitado y guardado ✓")} style={bt("#fff","#dc2626","#fecaca")}>Quitar</button>}
           </div>
           <span data-media-poligono style={{fontSize:11,fontWeight:700,color:m.poligono?"#15803d":B.grey4}}>{m.poligono?("📐 Polígono del predio: "+m.poligono.length+" puntos (se dibuja en el mapa)"):"Al subir el KMZ se detecta el polígono del predio."}</span>
         </div>

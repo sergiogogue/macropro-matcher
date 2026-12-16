@@ -2,6 +2,16 @@
 
 Guía para Claude Code al trabajar en este repositorio. Léela completa antes de editar.
 
+## ⚖️ REGLA MAESTRA (OBLIGATORIA · ecosistema Grupo Guía)
+
+**Una mejora local debe convertirse en una mejora global del ecosistema, siempre que sea aplicable.** Rige en MacroPro, MacroCotizador, Landing e Intelligence (comparten la base Supabase `xugrrabebphdelgwqnwc`). Permanente y sin necesidad de que el usuario la repita.
+
+1. **Antes de implementar:** identifica todos los sistemas/módulos/páginas/dashboards/procesos afectados o beneficiados; analiza el impacto transversal; busca funcionalidades equivalentes a actualizar; verifica compatibilidad con la arquitectura.
+2. **Implementación integral:** no hagas mejoras aisladas si deben aplicarse en el resto. Centraliza componentes/funciones/reglas de negocio. Evita duplicados, versiones paralelas y parches temporales. Homologa diseño, UX, lógica, indicadores, seguridad y calidad de datos — **sin** homogenizar la estrategia ni la información particular de cada unidad de negocio.
+3. **Validación (no está "hecho" hasta comprobar):** todos los componentes afectados identificados; implementado en todos; pruebas funcionales y de regresión; nada roto; sin inconsistencias entre módulos; documentación actualizada; verificado en el entorno desplegado cuando aplique.
+4. **Reporte de cumplimiento** al terminar: mejora; sistemas/módulos identificados; actualizados; pruebas y resultados; excepciones con justificación; pendientes/riesgos/bloqueos; **% real de implementación transversal**. Nunca declarar 100% sin evidencia verificable; no inventar resultados.
+5. Si una limitación técnica/acceso/seguridad impide aplicar una mejora en algún componente, **infórmalo explícitamente** y propón solución — nunca omitir en silencio.
+
 ## Qué es MacroPro
 
 CRM inmobiliario de Grupo Guía para macrolotes/desarrollos. Es un **motor de matching**
