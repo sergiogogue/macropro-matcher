@@ -2,6 +2,25 @@
 
 Guía para Claude Code al trabajar en este repositorio. Léela completa antes de editar.
 
+---
+
+## 🛑 REGLA MAESTRA OBLIGATORIA — IMPLEMENTACIÓN TRANSVERSAL DE MEJORAS
+(Dirección · Sergio González, 15-dic-2026. Permanente, obligatoria, criterio de aceptación de CUALQUIER trabajo. No requiere que la vuelvan a pedir.)
+
+**PRINCIPIO RECTOR: una mejora local debe convertirse en una mejora GLOBAL del ecosistema, siempre que sea aplicable.** Ecosistema = MacroPro (`macropro-matcher`), Landing (`grupoguiamacrolotes-landing`), MacroCotizador, Intelligence, Netlify, Supabase y la doc `docs/master/`.
+
+1. **Antes de modificar:** identifica TODOS los sistemas/módulos/páginas/dependencias afectados o beneficiados; analiza el impacto transversal y las funcionalidades equivalentes a actualizar; verifica compatibilidad con la arquitectura.
+2. **Integral:** no hagas mejoras aisladas si aplican al resto; centraliza componentes/reglas/estándares; evita duplicidades, versiones paralelas y parches temporales; homologa diseño, UX, lógica, indicadores, seguridad y calidad de datos — **sin homogenizar la estrategia ni los datos propios de cada unidad.**
+3. **Validación (nada se da por terminado sin esto):** todos los componentes afectados implementados; pruebas funcionales y de regresión; sin romper lo existente ni crear inconsistencias; documentación actualizada; verificado en el entorno desplegado cuando aplique.
+4. **Reporte de cumplimiento:** mejora · módulos identificados · módulos actualizados · pruebas y resultados · excepciones con justificación · pendientes/riesgos/bloqueos · **% real de implementación transversal. Prohibido declarar 100% sin evidencia; no inventar resultados.**
+5. **Bloqueos:** si algo (técnico/acceso/seguridad/compatibilidad) impide aplicar la mejora en un componente, INFÓRMALO y propón solución. No omitas ningún componente en silencio.
+
+> Esta regla también vive en el CLAUDE.md de la Landing y en `docs/master/MASTER_CONTEXT.md`. Mantener las tres sincronizadas.
+
+**OJO (precios · fuente única):** los precios SOLO se editan en MacroCotizador. MacroPro es el editor único del resto del inventario (fichas, fotos, plano, KMZ, uso de suelo, presentación, COS/CUS); la Landing deja de editar inventario (decisión Dirección 15-dic). Al unificar planos: la ficha de la Landing debe leer de la MISMA fuente que escribe MacroPro.
+
+---
+
 ## Qué es MacroPro
 
 CRM inmobiliario de Grupo Guía para macrolotes/desarrollos. Es un **motor de matching**
