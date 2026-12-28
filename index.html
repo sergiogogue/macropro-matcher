@@ -11005,8 +11005,8 @@ function MacroProMatcher({ sessionEmail } = {}) {
           <PruebaAvisosWA onToast={toast}/>
           {(()=>{ const cands=(captaciones||[]).filter(c=>c&&!c.eliminado&&!c.aprobadaPublicar); return (
             <div style={{marginBottom:18,background:B.white,border:"1px solid "+B.grey1,borderRadius:12,padding:"14px 16px",boxShadow:"0 2px 10px rgba(0,43,73,0.05)"}}>
-              <div style={{fontSize:14,fontWeight:800,color:B.navy,marginBottom:4}}>✅ Aprobar para publicar · Macrolotes (Dirección)</div>
-              <div style={{fontSize:11,color:B.grey3,marginBottom:10}}>Aprueba la captación para que la Landing la publique en el catálogo de macrolotes (tabla lotes). MacroPro NO escribe el inventario. Requiere: Fotos (4), Plano, Certificado de uso de suelo, KMZ, liga de Maps y firma digital.</div>
+              <div style={{fontSize:14,fontWeight:800,color:B.navy,marginBottom:4}}>✅ Aprobar · Revisión de Dirección (Macrolotes)</div>
+              <div style={{fontSize:11,color:B.grey3,marginBottom:10}}>Aprueba la captación (revisión de Dirección). Para publicarla en el catálogo usa 🚀 Publicar en Landing en su ficha: es el ÚNICO camino para publicar (pregunta el nombre y queda registrado). MacroPro NO escribe el inventario. Requiere: Fotos (4), Plano, Certificado de uso de suelo, KMZ, liga de Maps y firma digital.</div>
               {cands.length===0? <div style={{fontSize:12,color:B.grey3,fontStyle:"italic"}}>No hay captaciones pendientes de publicar.</div> :
                 <div style={{display:"flex",flexDirection:"column",gap:8,maxHeight:"46vh",overflowY:"auto"}}>
                   {cands.map(c=>{ const chk=listoParaPublicar(c); const le=legalMap[c.id]||[]; const legalPend=le.filter(s=>s!=="aprobado").length; const legalOk=le.length===0||legalPend===0; const puede=chk.ok&&legalOk; return (
@@ -11015,7 +11015,7 @@ function MacroProMatcher({ sessionEmail } = {}) {
                         <div style={{fontSize:13,fontWeight:700,color:B.navy}}>{c.propietario||c.zona||c.id}{c.ciudad&&<span style={{fontSize:11,fontWeight:600,color:B.grey4}}> · {c.ciudad}</span>}</div>
                         <div style={{fontSize:11,marginTop:2,color:puede?"#15803d":"#b45309"}}>{puede?"✅ Listo para publicar":(!chk.ok?("Falta: "+chk.faltan.join(" · ")):("⚖️ Expediente legal: "+legalPend+" doc(s) por aprobar"))}</div>
                       </div>
-                      <button disabled={!puede} onClick={()=>aprobarYPublicar(c)} style={{padding:"8px 14px",borderRadius:8,border:"none",background:puede?"#16a34a":B.grey1,color:puede?"#fff":B.grey3,fontSize:12,fontWeight:800,cursor:puede?"pointer":"not-allowed",fontFamily:"'DM Sans',sans-serif"}}>✅ Aprobar para publicar</button>
+                      <button disabled={!puede} onClick={()=>aprobarYPublicar(c)} style={{padding:"8px 14px",borderRadius:8,border:"none",background:puede?"#16a34a":B.grey1,color:puede?"#fff":B.grey3,fontSize:12,fontWeight:800,cursor:puede?"pointer":"not-allowed",fontFamily:"'DM Sans',sans-serif"}}>✅ Aprobar</button>
                     </div>
                   ); })}
                 </div>}
@@ -20420,10 +20420,10 @@ Respuesta: [respuesta exacta, conversacional]
     let falt=null; try{ const o=await mpLandingPost("captacion-publicar",{capId:c.id,accion:"estado"}); falt=Array.isArray(o&&o.faltan)?o.faltan:null; }catch(e){ falt=null; }
     if(falt==null){ toast("⚠ No pude revisar los documentos (¿conexión o sesión?). No se aprobó; intenta de nuevo."); return; }
     if(falt.length){ toast("🔒 No se puede aprobar. Falta: "+falt.join(" · ")); return; }
-    if(!window.confirm("¿Aprobar «"+(c.propietario||c.zona||c.id)+"» para el catálogo de macrolotes?\n\nLa Landing la publicará (MacroPro no escribe el inventario).")) return;
+    if(!window.confirm("¿Aprobar «"+(c.propietario||c.zona||c.id)+"» (revisión de Dirección)?\n\nPara publicarla en el catálogo usa 🚀 Publicar en Landing en su ficha (MacroPro no escribe el inventario).")) return;
     let uemail=null; try{ const u=window.sb&&await window.sb.auth.getUser(); uemail=(u&&u.data&&u.data.user&&u.data.user.email)||null; }catch(e){}
     upsertCaptacion({ ...c, aprobadaPublicar:true, aprobadaAt:new Date().toISOString(), aprobadaPor:uemail });
-    toast("✅ Aprobada para publicar. La Landing la agregará al catálogo de macrolotes.");
+    toast("✅ Aprobada. Para publicarla usa 🚀 Publicar en Landing en su ficha.");
   };
   // ── DEPRECADO (2026-11-05): publicaba DIRECTO a vitrina_propiedades desde MacroPro.
   //    Se conserva por referencia (Regla de Oro #2: no borrar hasta validar). NO se invoca.

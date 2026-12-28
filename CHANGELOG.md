@@ -5,6 +5,11 @@
 > desde una sola fuente. **No se cambió el número** para no arriesgar; pendiente
 > de decisión.
 
+## 2026-12-28 (4) · Un solo camino para publicar (macropro-v188)
+- Administrador → "✅ Aprobar · Revisión de Dirección": ya no promete que "la Landing la publicará"; para publicar se usa
+  🚀 Publicar en Landing en la ficha (único camino; la Landing retiró "⬆ Publicar captaciones").
+- SQL en la Landing: `correccion_floresta_maestros_2026-12-28.sql` (cr_042 "Floresta Altas"; "maestros" sin aprobación).
+
 ## 2026-12-28 (3) · La Liga Mágica del expediente ya no vence (macropro-v187)
 - La liga /expediente/<token> no vence mientras la captación exista (SQL en la Landing:
   `liga_expediente_sin_vencimiento_2026-12-28.sql`). Antes vencía a los 15 días y las 35 estaban vencidas.
