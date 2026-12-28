@@ -23,7 +23,7 @@ const DOC = (tipo, n) => ({ tipo, nombre: tipo, estatus: 'aprobado', url: 'https
 const fixtures = {
   captaciones: [{ id: CAP_ID, pipeline: 'Nueva opción', propietario: 'Propietario Prueba', contacto: 'Propietario Prueba', ciudad: 'Pueblo Ejemplo', zona: 'Lomas Prueba',
     superficie: 10000, precio_m2: 5000, comision: '5%', asesor_responsable_gg: 'Asesor Prueba', fecha_creacion: '2026-12-01T10:00:00Z', eliminado: false, liga_token: 'tok-prueba',
-    documentos_urls: [DOC('Certificado de Uso de Suelo', 'c.pdf'), DOC('Plano', 'p.pdf'), DOC('Fotos del terreno', 'f1.jpg'), DOC('Fotos del terreno', 'f2.jpg'), DOC('Ubicación (KMZ)', 'u.kmz')] }],
+    documentos_urls: [DOC('Certificado de Uso de Suelo', 'c.pdf'), { tipo: 'Plano del terreno', nombre: 'Plano', url: 'https://ejemplo.test/p.pdf' }, DOC('Fotos del terreno', 'f1.jpg'), DOC('Fotos del terreno', 'f2.jpg'), DOC('Ubicación (KMZ)', 'u.kmz')] }],
 };
 const PROP = {
   lote: { id: 'cr_042', nombre_terreno: 'Lomas Prueba', superficie_m2: 10000, uso: 'Habitacional Horizontal', uso_suelo: 'H2-U', cos: 0.6, cus: 1.2, viv_max: 19, ciudad: 'Municipio Ejemplo', fortaleza: 'Terreno de 10,000 m².' },
@@ -46,10 +46,18 @@ function q(table) {
   } });
   return p;
 }
-const writes = [];
+const writes = []; const rpcs = [];
 const sb = {
   from: (t) => q(t),
-  rpc: () => Promise.resolve({ data: null, error: null }),
+  rpc: (fn, params) => {
+    rpcs.push([fn, params]);
+    if (fn === 'captacion_doc_estatus') {
+      const c = fixtures.captaciones.find((x) => x.id === params.p_cap);
+      c.documentos_urls = c.documentos_urls.map((d) => ((d.url || d.path) === params.p_llave ? { ...d, estatus: params.p_estatus } : d));
+      return Promise.resolve({ data: c.documentos_urls, error: null });
+    }
+    return Promise.resolve({ data: null, error: null });
+  },
   auth: {
     getSession: () => Promise.resolve({ data: { session: { access_token: 'tk', user: { email: 'direccion@ejemplo.mx', id: 'u1' } } } }),
     getUser: () => Promise.resolve({ data: { user: { email: 'direccion@ejemplo.mx' } } }),
@@ -65,9 +73,9 @@ const sb = {
 const L = { faltan: [], puede: true, pub: null, llamadas: [] };
 const respuestaLanding = (body) => {
   L.llamadas.push(body);
-  if (body.accion === 'estado') return { ok: true, faltan: L.faltan, puede: L.puede, precio: { precio_m2: 5000, precio_total: 50000000 }, publicada: L.pub && L.pub.estado === 'publicado' ? { loteId: 'cr_042', url: 'https://macrolotes.grupoguia.mx/f/corretaje/cr_042' } : null, pub: L.pub };
-  if (body.accion === 'preparar') { L.pub = { estado: 'listo', propuesta: PROP, actualizado_at: '2026-12-09T10:00:00Z' }; return { ok: true, estado: 'preparando' }; }
-  if (body.accion === 'publicar') { L.pub = { ...L.pub, estado: 'publicado' }; return { ok: true, loteId: 'cr_042', url: 'https://macrolotes.grupoguia.mx/f/corretaje/cr_042', nombre: body.ajustes.nombre, precioOk: true, etapaOk: true, lote: { id: 'cr_042', nombre: body.ajustes.nombre, superficie_m2: 10000, uso: 'Habitacional Horizontal', ciudad: 'Municipio Ejemplo', precio_m2: 5000, precio_total: 50000000 } }; }
+  if (body.accion === 'estado') return { ok: true, faltan: L.faltan, puede: L.puede, nombreSugerido: (L.pub && L.pub.propuesta && L.pub.propuesta.lote.nombre_terreno) || 'Lomas Prueba', precio: { precio_m2: 5000, precio_total: 50000000 }, publicada: L.pub && L.pub.estado === 'publicado' ? { loteId: 'cr_042', url: 'https://macrolotes.grupoguia.mx/f/corretaje/cr_042' } : null, pub: L.pub };
+  if (body.accion === 'preparar') { if (!body.nombre) return { error: 'Escribe con qué nombre se publica el terreno.' }; L.pub = { estado: 'listo', propuesta: { ...PROP, lote: { ...PROP.lote, nombre_terreno: body.nombre } }, actualizado_at: '2026-12-09T10:00:00Z' }; return { ok: true, estado: 'preparando' }; }
+  if (body.accion === 'publicar') { L.pub = { ...L.pub, estado: 'publicado', publicado_por: 'direccion@ejemplo.mx', publicado_at: '2026-12-28T16:42:00Z', propuesta: { ...L.pub.propuesta, lote: { ...L.pub.propuesta.lote, nombre_terreno: body.ajustes.nombre }, registro: { nombre: body.ajustes.nombre, por: 'direccion@ejemplo.mx', at: '2026-12-28T16:42:00Z' } } }; return { ok: true, loteId: 'cr_042', url: 'https://macrolotes.grupoguia.mx/f/corretaje/cr_042', nombre: body.ajustes.nombre, precioOk: true, etapaOk: true, lote: { id: 'cr_042', nombre: body.ajustes.nombre, superficie_m2: 10000, uso: 'Habitacional Horizontal', ciudad: 'Municipio Ejemplo', precio_m2: 5000, precio_total: 50000000 } }; }
   return { error: 'acción' };
 };
 
@@ -120,6 +128,28 @@ async function abrirCaptacion(a) {
     check(!!et && et.style.fontSize === '14px', 'su letrero es grande (14px, antes 11px)');
     check(!!ped && ped.querySelectorAll('button[aria-label]').length === 3, 'conserva sus 3 botones (WhatsApp · Copiar liga · Correo)');
     check(a.w.document.querySelectorAll('[data-share-destacado]').length === 1, 'solo ese bloque cambia (los demás compartir siguen igual)'); }
+  console.log('▶ Aceptar cada documento');
+  { const filas = [...a.D.querySelectorAll('[data-doc-estatus]')];
+    check(filas.length === 5, 'cada documento de la lista trae su estatus (' + filas.length + ')');
+    const pend = filas.filter((x) => x.getAttribute('data-doc-estatus') === 'pendiente');
+    check(pend.length === 1 && /Por aceptar/i.test(pend[0].textContent) && pend[0].querySelector('[data-doc-aceptar]') && pend[0].querySelector('[data-doc-rechazar]'), 'el plano sin aceptar dice "⏳ Por aceptar" con ✓ Aceptar y ✕ Rechazar');
+    check(filas.filter((x) => x.getAttribute('data-doc-estatus') === 'aprobado').every((x) => /Aceptado/i.test(x.textContent) && !x.querySelector('[data-doc-aceptar]')), 'los aceptados dicen "✓ Aceptado" sin botón');
+    const cont = a.D.querySelector('[data-docs-por-aceptar]');
+    check(cont && cont.getAttribute('data-docs-por-aceptar') === '1' && /Por aceptar: 1 de 5/.test(cont.textContent), 'contador "⏳ Por aceptar: 1 de 5"');
+    const nEstado = L.llamadas.filter((x) => x.accion === 'estado').length;
+    clic(a.w, pend[0].querySelector('[data-doc-aceptar]')); await esperar(900);
+    const call = rpcs.find((x) => x[0] === 'captacion_doc_estatus');
+    check(call && call[1].p_cap === CAP_ID && call[1].p_llave === 'https://ejemplo.test/p.pdf' && call[1].p_estatus === 'aprobado', 'Aceptar usa captacion_doc_estatus (la misma función del Expediente Legal)');
+    check(a.D.querySelectorAll('[data-doc-estatus="pendiente"]').length === 0 && /Documentos aceptados \(5\)/.test(a.text()), 'queda aceptado y el contador dice "✓ Documentos aceptados (5)"');
+    check(L.llamadas.filter((x) => x.accion === 'estado').length > nEstado, 'el bloque 🚀 vuelve a revisar qué falta al aceptar'); }
+
+  console.log('▶ 📦 Pasar a inventario con faltantes');
+  { const invAntes = a.w.localStorage.getItem('macropro_inventory_v1') || '[]';
+    const bInv = [...a.D.querySelectorAll('button')].find((x) => /📦 Pasar a inventario/.test(x.textContent));
+    clic(a.w, bInv); await esperar(900);
+    check(/No se puede pasar a inventario\. Falta: Precio/.test(a.text()), 'NO pasa: avisa "🔒 No se puede pasar a inventario. Falta: Precio…"');
+    check((a.w.localStorage.getItem('macropro_inventory_v1') || '[]') === invAntes, 'el inventario no cambia');
+    check(!!a.D.querySelector('[data-publicar-landing]'), 'el modal sigue abierto'); }
   check(a.errs.length === 0, 'sin errores' + (a.errs.length ? ': ' + a.errs.slice(0, 2).join(' | ') : ''));
 
   console.log('▶ Sin permiso (no es Dirección)');
@@ -127,14 +157,31 @@ async function abrirCaptacion(a) {
   a = await montar(); await abrirCaptacion(a);
   blk = a.D.querySelector('[data-publicar-landing]');
   check(blk && blk.getAttribute('data-publicar-estado') === 'sin-permiso' && /Solo Dirección/.test(blk.textContent), 'expediente completo pero no Dirección → lo dice, sin botón');
+  console.log('▶ 📦 Pasar a inventario con todo completo');
+  { const bInv = [...a.D.querySelectorAll('button')].find((x) => /📦 Pasar a inventario/.test(x.textContent));
+    clic(a.w, bInv); await esperar(900);
+    const inv = JSON.parse(a.w.localStorage.getItem('macropro_inventory_v1') || '[]');
+    check(inv.some((l) => l.origenCaptacion === CAP_ID), 'sí pasa a inventario cuando la regla no marca faltantes');
+    check(!a.D.querySelector('[data-publicar-landing]'), 'y cierra el modal'); }
 
   console.log('▶ Flujo completo: revisar → editar → publicar');
   L.puede = true; L.llamadas = [];
   a = await montar(); await abrirCaptacion(a);
-  const bPrep = a.D.querySelector('[data-publicar-preparar]');
-  check(!!bPrep && /🚀 Subir a Inventario y Publicar en Landing/.test(bPrep.textContent), 'botón activo "🚀 Subir a Inventario y Publicar en Landing"');
-  clic(a.w, bPrep); await esperar(1200);
-  check(L.llamadas.some((x) => x.accion === 'preparar' && x.capId === CAP_ID), 'pide a la Landing preparar la revisión de ESTA captación');
+  const setter = Object.getOwnPropertyDescriptor(a.w.HTMLInputElement.prototype, 'value').set;
+  const escribe = async (el, v) => { setter.call(el, v); el.dispatchEvent(new a.w.Event('input', { bubbles: true })); await esperar(200); };
+  const bIni = a.D.querySelector('[data-publicar-iniciar]');
+  check(!!bIni && /🚀 Subir a Inventario y Publicar en Landing/.test(bIni.textContent), 'botón activo "🚀 Subir a Inventario y Publicar en Landing"');
+  clic(a.w, bIni); await esperar(400);
+  blk = a.D.querySelector('[data-publicar-landing]');
+  check(blk && blk.getAttribute('data-publicar-estado') === 'nombre' && /¿Con qué nombre se publica este terreno\?/.test(blk.textContent), 'al tocar 🚀 PREGUNTA "¿Con qué nombre se publica este terreno?"');
+  check(!L.llamadas.some((x) => x.accion === 'preparar'), 'todavía no manda nada a revisar');
+  let nomInp = blk.querySelector('input[data-publicar-nombre]');
+  check(nomInp && nomInp.value === 'Lomas Prueba', 'propone el nombre de la captación');
+  await escribe(nomInp, '   ');
+  check(a.D.querySelector('[data-publicar-preparar]').disabled, 'sin nombre no deja continuar');
+  await escribe(a.D.querySelector('input[data-publicar-nombre]'), 'Lomas del Ejemplo');
+  clic(a.w, a.D.querySelector('[data-publicar-preparar]')); await esperar(1200);
+  check(L.llamadas.some((x) => x.accion === 'preparar' && x.capId === CAP_ID && x.nombre === 'Lomas del Ejemplo'), 'pide a la Landing preparar la revisión de ESTA captación CON el nombre escrito');
   blk = a.D.querySelector('[data-publicar-landing]');
   check(blk && blk.getAttribute('data-publicar-estado') === 'revision', 'muestra la revisión');
   check(/A · Datos tomados/.test(blk.textContent) && /H2-U/.test(blk.textContent) && /2 fotos/.test(blk.textContent), 'A · datos tomados (clave, fotos)');
@@ -143,9 +190,11 @@ async function abrirCaptacion(a) {
   check(!!blk.querySelector('[data-publicar-json]') && /cr_042/.test(blk.textContent), 'C · JSON del lote con clave provisional');
   check(/\$5,000\/m²/.test(blk.textContent) && /MacroCotizador/.test(blk.textContent), 'precio visible y aclara que lo registra el MacroCotizador');
   const inp = blk.querySelector('input[data-aj="nombre"]');
-  check(inp && inp.value === 'Lomas Prueba', 'nombre precargado');
-  const setter = Object.getOwnPropertyDescriptor(a.w.HTMLInputElement.prototype, 'value').set;
-  setter.call(inp, 'Lomas Bonitas'); inp.dispatchEvent(new a.w.Event('input', { bubbles: true })); await esperar(200);
+  check(inp && inp.value === 'Lomas del Ejemplo', 'la revisión trae el nombre que se escribió, como pregunta obligatoria');
+  await escribe(inp, '');
+  check(a.D.querySelector('[data-publicar-confirmar]').disabled, 'sin nombre no deja publicar');
+  await escribe(blk.querySelector('input[data-aj="nombre"]'), 'Lomas Bonitas');
+  check(/Publicar en Landing como «Lomas Bonitas»/.test(a.D.querySelector('[data-publicar-confirmar]').textContent), 'el botón dice con qué nombre se publica');
   const fotos = blk.querySelectorAll('img');
   clic(a.w, fotos[1]); await esperar(200);
   const escriturasAntes = writes.filter((w) => w[0] === 'captaciones').length;
@@ -156,6 +205,8 @@ async function abrirCaptacion(a) {
   check(blk && blk.getAttribute('data-publicar-estado') === 'publicado' && /Lomas Bonitas publicado en Landing\. Listo para vender\./.test(blk.textContent), 'F · "✅ Lomas Bonitas publicado en Landing. Listo para vender."');
   const ver = [...blk.querySelectorAll('a')].find((x) => /Ver ficha/.test(x.textContent));
   check(ver && ver.getAttribute('href') === 'https://macrolotes.grupoguia.mx/f/corretaje/cr_042', 'liga "Ver ficha" a /f/corretaje/cr_042');
+  { const reg = blk.querySelector('[data-publicar-registro]');
+    check(reg && /publicado como «Lomas Bonitas»/.test(reg.textContent) && /direccion@ejemplo\.mx/.test(reg.textContent) && /2026/.test(reg.textContent), 'queda el registro: publicado como «Lomas Bonitas» · por quién · cuándo'); }
   check(!!blk.querySelector('button[aria-label="Copiar liga"]') && /Compartir ficha/.test(blk.textContent), 'trae los botones de compartir (ShareButtons)');
   const caps = JSON.parse(a.w.localStorage.getItem('macropro_captaciones_v1') || a.w.localStorage.getItem(Object.keys(a.w.localStorage).find((k) => /captac/i.test(k))) || '[]');
   const c0 = (caps || []).find((c) => c.id === CAP_ID);
@@ -170,6 +221,11 @@ async function abrirCaptacion(a) {
   a = await montar(); await abrirCaptacion(a);
   blk = a.D.querySelector('[data-publicar-landing]');
   check(blk && blk.getAttribute('data-publicar-estado') === 'publicado' && !!blk.querySelector('[data-publicar-actualizar]'), 'muestra publicado + "Volver a revisar y actualizar la ficha"');
+  check(/publicado como «Lomas Bonitas»/.test((blk.querySelector('[data-publicar-registro]') || {}).textContent || ''), 'el registro se ve al volver a abrir');
+  clic(a.w, blk.querySelector('[data-publicar-actualizar]')); await esperar(400);
+  blk = a.D.querySelector('[data-publicar-landing]');
+  check(blk && blk.getAttribute('data-publicar-estado') === 'nombre' && blk.querySelector('input[data-publicar-nombre]').value === 'Lomas Bonitas', 'al actualizar vuelve a preguntar el nombre (propone el publicado)');
+  check(a.errs.length === 0, 'sin errores' + (a.errs.length ? ': ' + a.errs.slice(0, 2).join(' | ') : ''));
 
   console.log(fallos ? `\n❌ ${fallos} verificación(es) fallaron` : '\n✅ TODO OK');
   process.exit(fallos ? 1 : 0);

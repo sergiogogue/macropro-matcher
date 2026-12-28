@@ -5,6 +5,18 @@
 > desde una sola fuente. **No se cambió el número** para no arriesgar; pendiente
 > de decisión.
 
+## 2026-12-28 · Captación: nombre al publicar, aceptar documentos y candado de inventario (macropro-v185)
+- 🚀 Subir a Inventario y Publicar: al tocarlo PREGUNTA "¿Con qué nombre se publica este terreno?" (obligatorio). La revisión
+  lo trae como pregunta destacada; "Publicar" no se habilita sin nombre y dice «como …». El recuadro verde muestra el registro:
+  publicado como «nombre» · por quién · cuándo. "Volver a revisar" vuelve a preguntar el nombre.
+- Documentos de la ficha y "Otros archivos": chip ✓ Aceptado / ⏳ Por aceptar / ✕ Rechazado con botones ✓ Aceptar y ✕ Rechazar,
+  y contador "Por aceptar: N de M". Una sola función (`estatusDocCaptacion`, RPC `captacion_doc_estatus`) que también usa el
+  Expediente Legal. Al aceptar, el bloque 🚀 vuelve a revisar qué falta.
+- 📦 Pasar a inventario (ficha y tarjeta del tablero) y "Aprobar y publicar" (Administrador): no pasan si la regla de la Landing
+  (`faltantesPublicar`) marca faltantes, p. ej. documentos sin aceptar. Si no se puede verificar, tampoco pasan.
+- Ficha: "Pedir al propietario los documentos" en recuadro y con letrero grande (`ShareButtons destacado`, PR #244).
+- Prueba: `scripts/test_publicar_landing.js` 50/50.
+
 ## 2026-12-16 · Regla Maestra: protocolos y plantilla de PR (solo documentación)
 - `AUDITORIA_MACROPRO.md` y `COMO_ACTUALIZAR.md` apuntan a la Regla Maestra como criterio de aceptación; nueva
   `.github/pull_request_template.md` con el reporte de cumplimiento. Texto único de la regla: Landing (`CLAUDE.md` 🛑 y
