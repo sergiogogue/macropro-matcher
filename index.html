@@ -2287,6 +2287,31 @@ function EstadoCorreosModal(){
 // Tipo de PROPIETARIO del terreno (física · moral · copropiedad) en la ficha de captación.
 // Lo puede elegir el propietario en su liga (/expediente) o el equipo aquí. Guarda aparte
 // (onGuardar) para no pisar lo que eligió el propietario con el guardado general de la ficha.
+// 🏷 Liga de EasyBroker (Dirección 28-dic-2026): REQUISITO para publicar / pasar a inventario. Se guarda APARTE
+// (captaciones.liga_easybroker, update de 1 columna; nunca en el upsert general). La regla que la exige es la de la
+// Landing (faltantesPublicar); al publicar pasa a la ficha técnica como "Ver en EasyBroker".
+const MP_RE_EASYBROKER=/^https:\/\/([a-z0-9-]+\.)*easybroker\.com\/\S+$/i;
+function mpLigaEasyBroker(v){ const s=String(v==null?"":v).trim(); return MP_RE_EASYBROKER.test(s)&&s.length<=400?s:""; }
+function CapEasyBrokerReq({ f, onGuardar }){
+  const actual=mpLigaEasyBroker(f&&f.ligaEasyBroker);
+  const [txt,setTxt]=useState(actual); const [edit,setEdit]=useState(!actual); const [busy,setBusy]=useState(false);
+  React.useEffect(()=>{ setTxt(actual); setEdit(!actual); },[f&&f.id,actual]);
+  const ok=!!mpLigaEasyBroker(txt);
+  const guardar=async()=>{ if(!ok) return; setBusy(true); const r=await onGuardar(f,txt.trim()); setBusy(false); if(r) setEdit(false); };
+  return (<div data-req-easybroker={actual?"ok":"falta"} style={{display:"flex",flexDirection:"column",gap:5}}>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
+      <span style={{fontSize:12,fontWeight:700,color:B.navy}}>{actual?"✅":"⬜"} 🏷 Liga de EasyBroker <span style={{fontSize:10,fontWeight:800,color:actual?"#0f6b3f":"#b45309"}}>· requisito para publicar</span></span>
+      {actual&&!edit&&<span style={{display:"inline-flex",gap:10,alignItems:"center"}}><a href={actual} target="_blank" rel="noopener noreferrer" style={{fontSize:11,fontWeight:800,color:"#1d4ed8",textDecoration:"none"}}>Abrir ↗</a><a onClick={()=>setEdit(true)} style={{fontSize:11,fontWeight:800,color:B.grey4,cursor:"pointer"}}>Cambiar</a></span>}
+    </div>
+    {edit&&<div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+      <input data-easybroker-input value={txt} onChange={e=>setTxt(e.target.value)} placeholder="https://www.easybroker.com/listings/…" style={{flex:"1 1 240px",minWidth:0,padding:"7px 9px",borderRadius:8,border:"1.5px solid "+(txt&&!ok?"#dc2626":"#cbd5e1"),fontSize:12,fontFamily:"inherit",color:B.navy}}/>
+      <button data-easybroker-guardar disabled={!ok||busy} onClick={guardar} style={{padding:"7px 12px",borderRadius:8,border:"none",background:ok&&!busy?B.navy:"#e2e8f0",color:ok&&!busy?B.gold:"#64748b",fontSize:11.5,fontWeight:800,cursor:ok&&!busy?"pointer":"not-allowed",fontFamily:"inherit"}}>{busy?"Guardando…":"Guardar"}</button>
+      {actual&&<button onClick={()=>{ setTxt(actual); setEdit(false); }} style={{padding:"7px 10px",borderRadius:8,border:"1px solid #cbd5e1",background:"#fff",color:B.grey4,fontSize:11.5,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>Cancelar</button>}
+    </div>}
+    {edit&&txt&&!ok&&<span style={{fontSize:10.5,color:"#b91c1c",fontWeight:700}}>Debe ser la liga https de easybroker.com del terreno.</span>}
+    {!actual&&!txt&&<span style={{fontSize:10.5,color:"#b45309",fontWeight:700}}>Sin esta liga no se puede publicar ni pasar a inventario. Se verá en la ficha técnica del terreno.</span>}
+  </div>);
+}
 function CapPersonaEditor({ f, onGuardar }){
   const tp=(f&&f.tipoPersona)||"fisica";
   const guardados=Array.isArray(f&&f.copropietarios)?f.copropietarios:[];
@@ -7369,6 +7394,7 @@ function MacroProMatcher({ sessionEmail } = {}) {
     aprobadaPublicar:!!r.aprobada_publicar, aprobadaAt:r.aprobada_at||null, aprobadaPor:r.aprobada_por||"", publicadaLoteId:r.publicada_lote_id||"",
     tipoPersona:r.tipo_persona||"fisica",
     copropietarios:Array.isArray(r.copropietarios)?r.copropietarios:[],   // solo lectura en el upsert general (ver guardarPersonaCap)
+    ligaEasyBroker:r.liga_easybroker||"",   // solo lectura en el upsert general (ver guardarEasyBrokerCap)
     ligaToken:r.liga_token||""   // Liga Mágica (solo lectura; NO se re-sube para no pisar el token del DB)
   });
   const filaDeCaptacion = (c)=>({
@@ -20579,6 +20605,19 @@ Respuesta: [respuesta exacta, conversacional]
     toast("✅ Dueño del terreno: "+capPersonaTxt(tp)+(cops?" · copropietarios guardados":""));
     return true;
   };
+  // 🏷 Liga de EasyBroker: se guarda APARTE (1 columna) para no pisar nada con el upsert general.
+  const guardarEasyBrokerCap=async(c,url)=>{
+    if(!c||!c.id){ toast("⚠ Guarda la ficha primero"); return false; }
+    const v=mpLigaEasyBroker(url); if(!v){ toast("⚠ Debe ser la liga https de easybroker.com del terreno"); return false; }
+    if(!window.sb){ toast("⚠ Sin conexión a Supabase"); return false; }
+    try{ const {error}=await window.sb.from("captaciones").update({liga_easybroker:v,updated_at:new Date().toISOString()}).eq("id",c.id); if(error) throw error; }
+    catch(e){ const m=String((e&&e.message)||e); toast(/liga_easybroker|schema cache|column/i.test(m)?"⚠ Falta correr el SQL de la liga de EasyBroker en Supabase":("No se pudo guardar: "+m)); return false; }
+    setCaptaciones(prev=>{ const a=Array.isArray(prev)?[...prev]:[]; const i=a.findIndex(y=>y&&y.id===c.id); if(i>=0){ a[i]={...a[i],ligaEasyBroker:v}; saveCaptaciones(a); } return a; });
+    setEditingCaptacion(prev=>(prev&&prev.id===c.id)?{...prev,ligaEasyBroker:v}:prev);
+    try{ window.dispatchEvent(new CustomEvent("mp-cap-docs",{detail:{capId:c.id}})); }catch(_){}
+    toast("✅ Liga de EasyBroker guardada");
+    return true;
+  };
   const depurarDocsCaptacion=async(c)=>{
     const docs=Array.isArray(c&&c.documentosUrls)?c.documentosUrls:[]; if(!docs.length){ toast("No hay documentos que depurar"); return; }
     if(!window.confirm("¿Depurar los "+docs.length+" documento(s) de esta captación? Se borran de la nube y no se puede deshacer.")) return;
@@ -26634,17 +26673,17 @@ Respuesta: [respuesta exacta, conversacional]
                               <div key={d.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",padding:"8px 10px",border:"1px solid "+B.grey1,borderRadius:8,background:B.white}}>
                                 <div style={{minWidth:160,flex:1}}>
                                   <div style={{fontSize:12,fontWeight:700,color:B.navy}}>{d.tipo_documento||"Documento"}{d.url&&<a href={d.url} target="_blank" rel="noopener noreferrer" style={{marginLeft:8,fontSize:11,fontWeight:700,color:"#1d4ed8"}}>ver ↗</a>}</div>
-                                  <div style={{fontSize:10,fontWeight:700,color:col,textTransform:"uppercase"}}>{d.estatus||"pendiente"}</div>
+                                  <div style={{fontSize:10,fontWeight:700,color:col,textTransform:"uppercase"}}>{d.estatus==="aprobado"?"✓ Aceptado":(d.estatus==="rechazado"?"✕ Rechazado":"⏳ Por aceptar")}</div>
                                 </div>
                                 <div style={{display:"flex",gap:6}}>
-                                  <button onClick={()=>setEstatusLegal(d.id,"aprobado")} disabled={d.estatus==="aprobado"} style={{padding:"6px 10px",borderRadius:7,border:"none",background:d.estatus==="aprobado"?B.grey1:"#16a34a",color:"#fff",fontSize:11,fontWeight:800,cursor:d.estatus==="aprobado"?"default":"pointer",fontFamily:"'DM Sans',sans-serif"}}>Aprobar</button>
-                                  <button onClick={()=>setEstatusLegal(d.id,"rechazado")} disabled={d.estatus==="rechazado"} style={{padding:"6px 10px",borderRadius:7,border:"1px solid #dc2626",background:d.estatus==="rechazado"?B.grey1:B.white,color:d.estatus==="rechazado"?B.grey3:"#dc2626",fontSize:11,fontWeight:800,cursor:d.estatus==="rechazado"?"default":"pointer",fontFamily:"'DM Sans',sans-serif"}}>Rechazar</button>
+                                  <button onClick={()=>setEstatusLegal(d.id,"aprobado")} disabled={d.estatus==="aprobado"} style={{padding:"6px 10px",borderRadius:7,border:"none",background:d.estatus==="aprobado"?B.grey1:"#16a34a",color:"#fff",fontSize:11,fontWeight:800,cursor:d.estatus==="aprobado"?"default":"pointer",fontFamily:"'DM Sans',sans-serif"}}>✓ Aceptar</button>
+                                  <button onClick={()=>setEstatusLegal(d.id,"rechazado")} disabled={d.estatus==="rechazado"} style={{padding:"6px 10px",borderRadius:7,border:"1px solid #dc2626",background:d.estatus==="rechazado"?B.grey1:B.white,color:d.estatus==="rechazado"?B.grey3:"#dc2626",fontSize:11,fontWeight:800,cursor:d.estatus==="rechazado"?"default":"pointer",fontFamily:"'DM Sans',sans-serif"}}>✕ Rechazar</button>
                                 </div>
                               </div>
                             );
                           })}
                           {(()=>{ const pend=legalDocs.filter(d=>d.estatus!=="aprobado").length; return (
-                            <div style={{fontSize:11,fontWeight:700,color:pend===0?"#15803d":"#b45309",marginTop:2}}>{pend===0?"✅ Expediente legal completo (todo aprobado)":("⏳ "+pend+" documento(s) por aprobar antes de publicar")}</div>
+                            <div style={{fontSize:11,fontWeight:700,color:pend===0?"#15803d":"#b45309",marginTop:2}}>{pend===0?"✅ Expediente legal completo (todo aceptado)":("⏳ "+pend+" documento(s) por aceptar antes de publicar")}</div>
                           ); })()}
                         </div>
                       )}
@@ -26691,6 +26730,7 @@ Respuesta: [respuesta exacta, conversacional]
                               ? <a href={(f.ligaMaps||"").trim()} target="_blank" rel="noopener noreferrer" style={{fontSize:11,fontWeight:800,color:"#1d4ed8",textDecoration:"none"}}>Abrir ↗</a>
                               : <span style={{fontSize:10,color:"#b45309",fontWeight:700}}>captúrala arriba en 🗺️ Liga de Google Maps</span>}
                           </div>
+                          <CapEasyBrokerReq f={f} onGuardar={guardarEasyBrokerCap}/>
                           {(()=>{ const rv=DOCS_REQUERIDOS.find(r=>r.grupo==="valid"); return (<>
                             {tituloBloque("valid","✔ Validación · al subirla, la tarjeta pasa a Confirmada la viabilidad",{listo:est.validada,completas:est.validada?1:0,total:1},false)}
                             {filaReq(rv)}

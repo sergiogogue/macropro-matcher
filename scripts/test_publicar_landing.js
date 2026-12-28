@@ -143,6 +143,23 @@ async function abrirCaptacion(a) {
     check(a.D.querySelectorAll('[data-doc-estatus="pendiente"]').length === 0 && /Documentos aceptados \(5\)/.test(a.text()), 'queda aceptado y el contador dice "✓ Documentos aceptados (5)"');
     check(L.llamadas.filter((x) => x.accion === 'estado').length > nEstado, 'el bloque 🚀 vuelve a revisar qué falta al aceptar'); }
 
+  console.log('▶ 🏷 Liga de EasyBroker (requisito)');
+  { const req = a.D.querySelector('[data-req-easybroker]');
+    check(req && req.getAttribute('data-req-easybroker') === 'falta' && /Liga de EasyBroker/.test(req.textContent) && /requisito para publicar/.test(req.textContent), 'la ficha muestra "⬜ 🏷 Liga de EasyBroker · requisito para publicar"');
+    const setV = Object.getOwnPropertyDescriptor(a.w.HTMLInputElement.prototype, 'value').set;
+    const inpEB = req.querySelector('[data-easybroker-input]');
+    setV.call(inpEB, 'https://otro.com/x'); inpEB.dispatchEvent(new a.w.Event('input', { bubbles: true })); await esperar(200);
+    check(a.D.querySelector('[data-easybroker-guardar]').disabled && /easybroker\.com/.test(a.D.querySelector('[data-req-easybroker]').textContent), 'una liga que no es de easybroker.com no se deja guardar');
+    const nE = L.llamadas.filter((x) => x.accion === 'estado').length; const wAntes = writes.length;
+    const inp2 = a.D.querySelector('[data-easybroker-input]');
+    setV.call(inp2, 'https://www.easybroker.com/listings/terreno-prueba'); inp2.dispatchEvent(new a.w.Event('input', { bubbles: true })); await esperar(200);
+    clic(a.w, a.D.querySelector('[data-easybroker-guardar]')); await esperar(900);
+    const w = writes.slice(wAntes).find((x) => x[0] === 'captaciones' && x[1] === 'update');
+    check(w && w[2].liga_easybroker === 'https://www.easybroker.com/listings/terreno-prueba' && Object.keys(w[2]).sort().join() === 'liga_easybroker,updated_at', 'se guarda APARTE (solo liga_easybroker, sin el upsert general)');
+    const req2 = a.D.querySelector('[data-req-easybroker]');
+    check(req2 && req2.getAttribute('data-req-easybroker') === 'ok' && [...req2.querySelectorAll('a')].some((x) => x.getAttribute('href') === 'https://www.easybroker.com/listings/terreno-prueba'), 'queda ✅ con "Abrir ↗" a la liga');
+    check(L.llamadas.filter((x) => x.accion === 'estado').length > nE, 'el bloque 🚀 vuelve a revisar qué falta'); }
+
   console.log('▶ 📦 Pasar a inventario con faltantes');
   { const invAntes = a.w.localStorage.getItem('macropro_inventory_v1') || '[]';
     const bInv = [...a.D.querySelectorAll('button')].find((x) => /📦 Pasar a inventario/.test(x.textContent));
