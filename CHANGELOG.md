@@ -5,6 +5,11 @@
 > desde una sola fuente. **No se cambió el número** para no arriesgar; pendiente
 > de decisión.
 
+## 2026-12-28 (3) · La Liga Mágica del expediente ya no vence (macropro-v187)
+- La liga /expediente/<token> no vence mientras la captación exista (SQL en la Landing:
+  `liga_expediente_sin_vencimiento_2026-12-28.sql`). Antes vencía a los 15 días y las 35 estaban vencidas.
+- "♻ Regenerar Liga": textos sin "15 días"; avisa que la liga actual no vence y que regenerar solo es para una liga mal enviada.
+
 ## 2026-12-28 (2) · Liga de EasyBroker como requisito en la ficha de captación (macropro-v186)
 - Ficha → lista de documentos: "⬜/✅ 🏷 Liga de EasyBroker · requisito para publicar", con campo y Guardar
   (componente `CapEasyBrokerReq`; se guarda APARTE en `captaciones.liga_easybroker`, nunca en el upsert general).

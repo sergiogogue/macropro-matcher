@@ -20350,11 +20350,12 @@ Respuesta: [respuesta exacta, conversacional]
     try{ await navigator.clipboard.writeText(url); toast("🔗 Liga Mágica copiada al portapapeles"); }
     catch(e){ try{ window.prompt("Copia la Liga Mágica:", url); }catch(_){ toast(url); } }
   };
-  // Regenera el token (nuevo link) y extiende 15 días más (RPC legal_regenerar_liga).
+  // Regenera el token (link nuevo; RPC legal_regenerar_liga). Desde el 28-dic-2026 la liga NO vence mientras la
+  // captación exista (decisión de Dirección): regenerar solo sirve para invalidar una liga que se filtró o se mandó mal.
   const regenerarLigaMagica = async (f)=>{
     if(!f||!f.id){ toast("⚠ Guarda la captación primero"); return; }
     if(!window.sb){ toast("⚠ Sin conexión"); return; }
-    if(!window.confirm("¿Regenerar la Liga Mágica?\n\nEl link anterior dejará de funcionar y el nuevo durará 15 días.")) return;
+    if(!window.confirm("¿Regenerar la Liga Mágica?\n\nLa liga actual NO vence: solo regénerala si se mandó a la persona equivocada. La anterior dejará de funcionar y habrá que mandarle la nueva al propietario.")) return;
     try{
       const { data, error } = await window.sb.rpc("legal_regenerar_liga", { p_captacion_id: f.id });
       if(error) throw error;
@@ -20362,7 +20363,7 @@ Respuesta: [respuesta exacta, conversacional]
       if(!token) throw new Error("No se recibió el token nuevo (¿corriste liga_magica_vencimiento.sql?)");
       setEditingCaptacion(prev=>({ ...prev, ligaToken:token }));
       const url = "https://macrolotes.grupoguia.mx/expediente/"+token;
-      try{ await navigator.clipboard.writeText(url); toast("♻ Liga regenerada (15 días) y copiada"); }
+      try{ await navigator.clipboard.writeText(url); toast("♻ Liga nueva generada y copiada"); }
       catch(e){ try{ window.prompt("Nueva Liga Mágica:", url); }catch(_){ toast(url); } }
     }catch(e){ toast("No se pudo regenerar: "+((e&&e.message)||e)); }
   };
@@ -26463,7 +26464,7 @@ Respuesta: [respuesta exacta, conversacional]
                   {f.id && String(f.id).indexOf("capta-opc-")!==0 && (
                     <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",padding:"10px 12px",borderRadius:10,border:"1px dashed "+B.gold,background:"#fffdf5"}}>
                       <button onClick={()=>copiarLigaMagica(f)} style={{padding:"8px 14px",borderRadius:8,border:"none",background:B.gold,color:B.navy,fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"'DM Sans',sans-serif"}}>🔗 Copiar Liga Mágica</button>
-                      <button onClick={()=>regenerarLigaMagica(f)} title="Crea un link nuevo y extiende 15 días (el anterior deja de servir)" style={{padding:"8px 14px",borderRadius:8,border:"1.5px solid "+B.gold,background:"transparent",color:B.navy,fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"'DM Sans',sans-serif",marginLeft:8}}>♻ Regenerar Liga</button>
+                      <button onClick={()=>regenerarLigaMagica(f)} title="Crea un link nuevo (la liga actual no vence; el anterior deja de servir)" style={{padding:"8px 14px",borderRadius:8,border:"1.5px solid "+B.gold,background:"transparent",color:B.navy,fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"'DM Sans',sans-serif",marginLeft:8}}>♻ Regenerar Liga</button>
                       <span style={{fontSize:10.5,color:B.grey4}}>Link para que el dueño suba INE, escrituras, etc. y vea el avance de su expediente.</span>
                     </div>
                   )}
