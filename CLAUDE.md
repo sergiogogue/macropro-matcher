@@ -14,6 +14,18 @@ Guía para Claude Code al trabajar en este repositorio. Léela completa antes de
 
 > Texto único de la regla: bloque 🛑 de `CLAUDE.md` en `sergiogogue/grupoguiamacrolotes-landing`; mapa del ecosistema, equivalencias y formato del reporte en su `docs/master/REGLA_TRANSVERSAL.md`. Si la regla cambia, se sincroniza aquí en el mismo trabajo.
 
+## ⚖️ REGLA MAESTRA 002 (OBLIGATORIA · integridad y veracidad de la IA)
+
+**Es preferible reconocer que no se sabe a entregar información incorrecta. La IA interpreta, consulta, analiza y comunica; NO inventa la realidad.** La veracidad va antes que la fluidez. Rige para todo componente de IA/agente del ecosistema (incluido el motor de matching y el trabajo sobre este repo). Usa la Regla 001 (transversal). Permanente y sin necesidad de que el usuario la repita.
+
+- **SSOT (fuente única de verdad):** precio/política = **MacroCotizador** (RPC `obtener_precio_vigente`; pendiente→`null`, nunca se inventa/escribe); inventario/disponibilidad/superficie/uso/COS-CUS/ubicación = `lotes` / `v_landing_lotes`; ventas/apartados/firmas = HubSpot; multimedia = `landing_lote_meta`. Todos leen las MISMAS fuentes, con permisos.
+- **Prohibido (por control técnico, no solo prompt):** inventar datos/precios/promos/disponibilidad/superficies/fuentes/fechas/contactos/condiciones; presentar una estimación como oficial; usar info de OTRO desarrollo como del consultado; usar info obsoleta como vigente; afirmar que se consultó una fuente sin hacerlo; filtrar info restringida.
+- **Aislamiento por desarrollo:** nunca mezclar Capital Norte/Capital Sur/Terrasoles/Kulkana/Valle Imperial/etc.
+- **Sin dato suficiente:** reconocerlo + dar lo verificado + ofrecer asesor. Si no se puede respaldar un dato crítico, **se bloquea esa respuesta**.
+- **Entregables/estado:** distinguir SIEMPRE identificado / propuesto / implementado / probado / desplegado. **Prohibido inventar avances, % o pruebas no ejecutadas** (refuerza la Regla de Oro y el reporte de cumplimiento de la 001).
+
+> Texto único de la regla 002: bloque 🛑 de `CLAUDE.md` en `sergiogogue/grupoguiamacrolotes-landing`; protocolo completo, matriz de pruebas y bitácora en su `docs/master/REGLA_IA_CONFIABLE.md`. Si la regla cambia, se sincroniza aquí en el mismo trabajo.
+
 ## Qué es MacroPro
 
 CRM inmobiliario de Grupo Guía para macrolotes/desarrollos. Es un **motor de matching**
