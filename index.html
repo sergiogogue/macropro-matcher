@@ -5584,6 +5584,10 @@ function PublicarLandingCap({ capId, onToast, onPublicado }){
   const toast=onToast||(()=>{});
   const [st,setSt]=useState(null); const [ver,setVer]=useState(0); const [busy,setBusy]=useState("");
   const [aj,setAj]=useState(null); const [hecho,setHecho]=useState(null); const [err,setErr]=useState("");
+  // Nombre con que se publica (Dirección 28-dic-2026): se PREGUNTA al tocar 🚀 y es obligatorio.
+  const [pedirNom,setPedirNom]=useState(false); const [nomPed,setNomPed]=useState(null);
+  // Al aceptar/rechazar un documento en la ficha, vuelve a preguntar qué falta (mismo candado que la Landing).
+  React.useEffect(()=>{ const f=(e)=>{ if(!e||!e.detail||e.detail.capId===capId) setVer(v=>v+1); }; window.addEventListener("mp-cap-docs",f); return ()=>window.removeEventListener("mp-cap-docs",f); },[capId]);
   React.useEffect(()=>{ let vivo=true; let t=null; if(!capId||!window.sb) return;
     const leer=(n)=>mpLandingPost("captacion-publicar",{capId,accion:"estado"}).then(o=>{ if(!vivo) return; setSt(o); setErr("");
       if(o.pub&&o.pub.estado==="preparando"&&n<60) t=setTimeout(()=>leer(n+1),4000); }).catch(e=>{ if(vivo) setErr(e.message||"No se pudo consultar"); });
@@ -5596,25 +5600,41 @@ function PublicarLandingCap({ capId, onToast, onPublicado }){
   const inp={width:"100%",boxSizing:"border-box",padding:"7px 9px",borderRadius:8,border:"1px solid #cbd5e1",fontSize:12.5,fontFamily:"inherit",color:B.navy,background:"#fff"};
   const lb={fontSize:10,fontWeight:800,color:B.grey4,textTransform:"uppercase",letterSpacing:.5,display:"block",marginBottom:3};
   const titulo=<div style={{fontSize:12,fontWeight:900,textTransform:"uppercase",letterSpacing:.6,color:B.navy,marginBottom:7}}>🚀 Subir a Inventario y Publicar en Landing</div>;
-  const preparar=async()=>{ setBusy("prep"); setHecho(null); try{ await mpLandingPost("captacion-publicar",{capId,accion:"preparar"}); toast("🔎 Revisando documentos y KMZ…"); setVer(v=>v+1); }catch(e){ toast("⚠ "+e.message); } setBusy(""); };
+  const limpiaNom=(x)=>String(x==null?"":x).replace(/\s+/g," ").trim().slice(0,80);
+  const preparar=async(nombre)=>{ const n=limpiaNom(nombre); if(!n){ toast("⚠ Escribe con qué nombre se publica el terreno"); return; }
+    setBusy("prep"); setHecho(null); try{ await mpLandingPost("captacion-publicar",{capId,accion:"preparar",nombre:n}); setPedirNom(false); setNomPed(null); toast("🔎 Revisando documentos y KMZ…"); setVer(v=>v+1); }catch(e){ toast("⚠ "+e.message); } setBusy(""); };
+  const fechaReg=(x)=>{ try{ return x?new Date(x).toLocaleString("es-MX",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):""; }catch(_){ return ""; } };
   const publicar=async()=>{
-    const pr=st&&st.precio; const nom=(aj&&aj.nombre)||"el terreno";
-    if(!window.confirm("¿PUBLICAR "+nom+" en la Landing?\n\n• Entra al inventario como corretaje ("+((prop&&prop.lote&&prop.lote.id)||"cr_###")+")\n• Precio: "+(pr?("$"+Math.round(pr.precio_m2).toLocaleString("es-MX")+"/m² · total $"+Math.round(pr.precio_total).toLocaleString("es-MX")):"—")+" (lo registra el MacroCotizador)\n• La ficha queda pública y la captación pasa a En inventario")) return;
+    const pr=st&&st.precio; const nom=limpiaNom(aj&&aj.nombre);
+    if(!nom){ toast("⚠ Escribe con qué nombre se publica el terreno"); return; }
+    if(!window.confirm("¿PUBLICAR «"+nom+"» en la Landing?\n\n• Entra al inventario como corretaje ("+((prop&&prop.lote&&prop.lote.id)||"cr_###")+")\n• Precio: "+(pr?("$"+Math.round(pr.precio_m2).toLocaleString("es-MX")+"/m² · total $"+Math.round(pr.precio_total).toLocaleString("es-MX")):"—")+" (lo registra el MacroCotizador)\n• La ficha queda pública y la captación pasa a En inventario")) return;
     setBusy("pub");
     try{ const o=await mpLandingPost("captacion-publicar",{capId,accion:"publicar",ajustes:aj||{}}); setHecho(o);
-      toast("✅ "+(o.nombre||"Terreno")+" publicado en Landing. Listo para vender."+(o.precioOk?"":" ⚠ Falta registrar el precio en el MacroCotizador."));
+      toast("✅ "+(o.nombre||nom)+" publicado en Landing. Listo para vender."+(o.precioOk?"":" ⚠ Falta registrar el precio en el MacroCotizador."));
       try{ onPublicado&&onPublicado(o); }catch(e2){} setVer(v=>v+1);
     }catch(e){ toast("⚠ "+e.message); } setBusy(""); };
   if(err&&!st) return (<div data-publicar-landing style={blk}>{titulo}<div style={{fontSize:12,color:"#b45309"}}>⚠ {err} <a onClick={()=>setVer(v=>v+1)} style={{cursor:"pointer",color:"#1d4ed8",fontWeight:800}}>Reintentar</a></div></div>);
   if(!st) return (<div data-publicar-landing style={blk}>{titulo}<div style={{fontSize:12,color:B.grey4}}>Revisando si ya se puede publicar…</div></div>);
   const pub=st.pub, fin=hecho||(st.publicada&&pub&&pub.estado==="publicado"?{url:st.publicada.url,loteId:st.publicada.loteId,nombre:(pub.propuesta&&pub.propuesta.lote&&pub.propuesta.lote.nombre_terreno)||""}:null);
   const etq=(e)=>{ const x=PUB_ETQ[e]||PUB_ETQ.D; return <span title={e==="A"?"Verificado en documento":e==="B"?"Estimación con método":"Sin dato"} style={{display:"inline-block",minWidth:18,textAlign:"center",fontSize:10,fontWeight:900,color:x[1],background:x[2],border:"1px solid "+x[1],borderRadius:5,padding:"0 4px",marginRight:6}}>{x[0]}</span>; };
+  // Pregunta del nombre (al tocar 🚀 o "Volver a revisar")
+  const nomVal=nomPed!=null?nomPed:((fin&&fin.nombre)||st.nombreSugerido||"");
+  if(pedirNom&&st.puede&&!st.faltan.length) return (<div data-publicar-landing data-publicar-estado="nombre" style={blk}>{titulo}
+    <div style={{fontSize:15,fontWeight:900,color:B.navy,marginBottom:6}}>¿Con qué nombre se publica este terreno?</div>
+    <input data-publicar-nombre value={nomVal} onChange={e=>setNomPed(e.target.value)} maxLength={80} placeholder="Ej. Parque Industrial, Municipio" style={{...inp,border:"2px solid "+B.gold,fontSize:15,fontWeight:700,padding:"10px 12px"}}/>
+    <div style={{fontSize:11.5,color:B.grey4,margin:"6px 0 10px"}}>Es el título que verán los clientes en la Landing y en la ficha. Queda registrado quién lo publicó, con qué nombre y cuándo.</div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+      <button data-publicar-preparar disabled={!!busy||!limpiaNom(nomVal)} onClick={()=>preparar(nomVal)} style={bt(B.navy,B.gold,null,!!busy||!limpiaNom(nomVal))}>{busy==="prep"?"Iniciando…":"Continuar con la revisión →"}</button>
+      <button disabled={!!busy} onClick={()=>{ setPedirNom(false); setNomPed(null); }} style={bt("#fff",B.grey4,"#cbd5e1")}>Cancelar</button>
+    </div></div>);
   // F · publicado
+  const reg=(pub&&pub.propuesta&&pub.propuesta.registro)||null;
   if(fin) return (<div data-publicar-landing data-publicar-estado="publicado" style={{...blk,borderColor:"#15803d",background:"#f0fdf4"}}>{titulo}
     <div style={{fontSize:14,fontWeight:900,color:"#15803d",marginBottom:4}}>✅ {fin.nombre||"Terreno"} publicado en Landing. Listo para vender.</div>
     <div style={{fontSize:12,color:B.grey5,marginBottom:8}}>Clave <b>{fin.loteId}</b> · <a href={fin.url} target="_blank" rel="noopener noreferrer" style={{color:"#1d4ed8",fontWeight:800}}>Ver ficha ↗</a>{hecho&&hecho.precioOk===false?<span style={{color:"#b45309",fontWeight:800}}> · ⚠ El precio no se registró: {hecho.precioError||"revísalo en el MacroCotizador"}</span>:null}{hecho&&hecho.etapaOk===false?<span style={{color:"#b45309",fontWeight:700}}> · La etapa no cambió a En inventario (la frenó el wizard).</span>:null}</div>
+    {(reg||(pub&&pub.publicado_at))&&<div data-publicar-registro style={{fontSize:11.5,color:B.grey5,margin:"-4px 0 8px"}}>📝 Registro: publicado como <b style={{color:B.navy}}>«{(reg&&reg.nombre)||fin.nombre||"—"}»</b> · por <b style={{color:B.navy}}>{(reg&&reg.por)||(pub&&pub.publicado_por)||"—"}</b>{fechaReg((reg&&reg.at)||(pub&&pub.publicado_at))?(" · "+fechaReg((reg&&reg.at)||(pub&&pub.publicado_at))):""}</div>}
     <ShareButtons chico url={fin.url} mensaje={"Te comparto la ficha técnica de "+(fin.nombre||"este terreno")+": "+fin.url} asunto={"Ficha técnica · "+(fin.nombre||"Terreno")} onToast={toast} etiqueta="Compartir ficha"/>
-    {st.puede&&<div style={{marginTop:8}}><button data-publicar-actualizar disabled={!!busy||st.faltan.length>0} onClick={preparar} style={bt("#fff",B.navy,B.navy,!!busy||st.faltan.length>0)}>{busy==="prep"?"…":"🔄 Volver a revisar y actualizar la ficha"}</button></div>}
+    {st.puede&&<div style={{marginTop:8}}><button data-publicar-actualizar disabled={!!busy||st.faltan.length>0} onClick={()=>{ setNomPed(null); setPedirNom(true); }} style={bt("#fff",B.navy,B.navy,!!busy||st.faltan.length>0)}>{busy==="prep"?"…":"🔄 Volver a revisar y actualizar la ficha"}</button></div>}
   </div>);
   // Bloqueado
   if(st.faltan.length) return (<div data-publicar-landing data-publicar-estado="bloqueado" style={blk}>{titulo}
@@ -5627,8 +5647,8 @@ function PublicarLandingCap({ capId, onToast, onPublicado }){
   // Sin revisión (o con error): botón principal
   if(!pub||pub.estado==="error"||!prop) return (<div data-publicar-landing data-publicar-estado="listo-para-revisar" style={blk}>{titulo}
     {pub&&pub.estado==="error"&&<div style={{fontSize:12,color:"#b91c1c",fontWeight:700,marginBottom:6}}>⚠ La revisión anterior falló: {pub.error||"error"}</div>}
-    <button data-publicar-preparar disabled={!!busy} onClick={preparar} style={bt(B.navy,B.gold)}>{busy==="prep"?"Iniciando…":"🚀 Subir a Inventario y Publicar en Landing"}</button>
-    <div style={{fontSize:11,color:B.grey4,marginTop:5}}>Primero se revisan los documentos (certificado, KMZ, superficie, demanda) y tú confirmas antes de publicar.</div></div>);
+    <button data-publicar-iniciar disabled={!!busy} onClick={()=>{ setNomPed(null); setPedirNom(true); }} style={bt(B.navy,B.gold)}>🚀 Subir a Inventario y Publicar en Landing</button>
+    <div style={{fontSize:11,color:B.grey4,marginTop:5}}>Primero te pregunta con qué nombre se publica; luego se revisan los documentos (certificado, KMZ, superficie, demanda) y tú confirmas antes de publicar.</div></div>);
   // Revisión lista (A, B, C) → confirmar (D, E, F)
   const L=prop.lote||{}, M=prop.meta||{}, a=aj||{}; const set=(k)=>(e)=>setAj(p=>({...(p||{}),[k]:e.target.value}));
   return (<div data-publicar-landing data-publicar-estado="revision" style={blk}>{titulo}
@@ -5641,8 +5661,8 @@ function PublicarLandingCap({ capId, onToast, onPublicado }){
     <details style={{marginBottom:8}}><summary style={{fontSize:12,fontWeight:800,color:B.navy,cursor:"pointer"}}>🧩 C · JSON del lote (clave provisional {L.id})</summary>
       <pre data-publicar-json style={{fontSize:10.5,background:"#0b2545",color:"#e2e8f0",padding:8,borderRadius:8,maxHeight:220,overflow:"auto",whiteSpace:"pre-wrap"}}>{JSON.stringify({lote:L,ficha:M,auditoria:prop.auditoria},null,1)}</pre></details>
     <div style={{fontSize:12,fontWeight:800,color:B.navy,marginBottom:5}}>✏️ D · Revisa la ficha (formato de siempre)</div>
+    <label style={{display:"block",marginBottom:8}}><span style={{...lb,fontSize:11,color:B.navy}}>¿Con qué nombre se publica? (obligatorio)</span><input data-aj="nombre" value={a.nombre||""} onChange={set("nombre")} maxLength={80} style={{...inp,border:"2px solid "+B.gold,fontSize:14,fontWeight:700}}/></label>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:7,marginBottom:7}}>
-      <label><span style={lb}>Nombre</span><input data-aj="nombre" value={a.nombre||""} onChange={set("nombre")} style={inp}/></label>
       <label><span style={lb}>Clave de uso</span><input data-aj="clave" value={a.clave||""} onChange={set("clave")} placeholder="ej. H2-U" style={inp}/></label>
       <label><span style={lb}>COS</span><input data-aj="cos" value={a.cos||""} onChange={set("cos")} style={inp}/></label>
       <label><span style={lb}>CUS</span><input data-aj="cus" value={a.cus||""} onChange={set("cus")} style={inp}/></label>
@@ -5652,8 +5672,8 @@ function PublicarLandingCap({ capId, onToast, onPublicado }){
     {(M.fotos_urls||[]).length>0&&<div style={{marginTop:7}}><span style={lb}>Portada (toca una foto)</span><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{M.fotos_urls.map(u=>(<img key={u} src={u} alt="" onClick={()=>setAj(p=>({...(p||{}),portada_url:u}))} style={{width:74,height:52,objectFit:"cover",borderRadius:6,cursor:"pointer",border:(a.portada_url===u?"3px solid "+B.gold:"1px solid #cbd5e1")}}/>))}</div></div>}
     <div style={{fontSize:12,color:B.navy,margin:"8px 0",background:"#fffaf0",border:"1px solid "+B.gold,borderRadius:8,padding:"6px 9px"}}>💲 Precio: {st.precio?(<b>${Math.round(st.precio.precio_m2).toLocaleString("es-MX")}/m² · total ${Math.round(st.precio.precio_total).toLocaleString("es-MX")}</b>):"—"} <span style={{color:B.grey4}}>(de la captación; lo registra el MacroCotizador al publicar)</span></div>
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-      <button data-publicar-confirmar disabled={!!busy} onClick={publicar} style={bt(B.green,"#fff")}>{busy==="pub"?"Publicando…":"✅ E · Publicar en Landing"}</button>
-      <button data-publicar-releer disabled={!!busy} onClick={preparar} style={bt("#fff",B.navy,B.navy)}>{busy==="prep"?"…":"🔄 Volver a leer documentos"}</button>
+      <button data-publicar-confirmar disabled={!!busy||!limpiaNom(a.nombre)} onClick={publicar} style={bt(B.green,"#fff",null,!!busy||!limpiaNom(a.nombre))}>{busy==="pub"?"Publicando…":("✅ E · Publicar en Landing"+(limpiaNom(a.nombre)?(" como «"+limpiaNom(a.nombre)+"»"):""))}</button>
+      <button data-publicar-releer disabled={!!busy} onClick={()=>preparar(a.nombre||st.nombreSugerido)} style={bt("#fff",B.navy,B.navy)}>{busy==="prep"?"…":"🔄 Volver a leer documentos"}</button>
     </div>
   </div>);
 }
@@ -7297,8 +7317,16 @@ function MacroProMatcher({ sessionEmail } = {}) {
     subirCaptacionCloud(x);
   };
   const removeCaptacion = (id)=>{ setCaptaciones(prev=>{ const arr=(prev||[]).filter(y=>y.id!==id); saveCaptaciones(arr); return arr; }); borrarCaptacionCloud(id); };
-  const pasarCaptacionAInventario = (c)=>{
-    if(!c) return;
+  // 📦 Pasar a inventario (Dirección 28-dic-2026): NO pasa si faltan documentos o hay documentos sin aceptar.
+  // Usa LA MISMA regla que 🚀 Publicar (la de la Landing: faltantesPublicar, vía captacion-publicar 'estado'),
+  // así no hay dos reglas. Si no se puede verificar (sin conexión), tampoco pasa. Devuelve true si pasó.
+  const pasarCaptacionAInventario = async (c)=>{
+    if(!c) return false;
+    if(!c.id){ toast("⚠ Guarda la ficha primero"); return false; }
+    let faltan=null;
+    try{ const o=await mpLandingPost("captacion-publicar",{capId:c.id,accion:"estado"}); faltan=Array.isArray(o&&o.faltan)?o.faltan:null; }catch(e){ faltan=null; }
+    if(faltan==null){ toast("⚠ No pude revisar los documentos (¿conexión o sesión?). No se pasó a inventario; intenta de nuevo."); return false; }
+    if(faltan.length){ toast("🔒 No se puede pasar a inventario. Falta: "+faltan.join(" · ")); return false; }
     const nombre = c.zona || c.ubicacion || (c.propietario?("Terreno "+c.propietario):"") || c.ciudad || "Terreno captado";
     const sup = parseFloat(c.superficie)||0;
     const pm2 = parseFloat(c.precioM2)||0;
@@ -7315,6 +7343,7 @@ function MacroProMatcher({ sessionEmail } = {}) {
     setInventory(prev=>{ const arr=Array.isArray(prev)?[...prev]:[]; const k=loteKey(lote); const i=arr.findIndex(l=>loteKey(l)===k); if(i>=0) arr[i]={...arr[i],...lote}; else arr.unshift(lote); return arr; });
     upsertCaptacion({ ...c, pipeline:"Firmado", loteInventarioId:lote.id });
     toast("✅ Terreno agregado al inventario (Corretaje)");
+    return true;
   };
   // ─── CAPTACIÓN · sync Supabase POR REGISTRO (upsert por id, fusión al abrir) ───
   const _numCap = (v)=>{ if(v===""||v==null) return null; const n=Number(v); return isNaN(n)?null:n; };
@@ -20328,13 +20357,9 @@ Respuesta: [respuesta exacta, conversacional]
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showCaptacionModal, editingCaptacion && editingCaptacion.id]);
   const setEstatusLegal = async (docKey, estatus)=>{
-    const capId = editingCaptacion && editingCaptacion.id;
-    if(!window.sb || !docKey || !capId) return;
-    // El estatus se guarda DENTRO del elemento en documentos_urls (por url), vía RPC.
-    try{ const { error } = await window.sb.rpc('captacion_doc_estatus', { p_cap: capId, p_llave: docKey, p_estatus: estatus }); if(error) throw error;
-      setLegalDocs(prev=>prev.map(d=>d.id===docKey?{...d, estatus}:d));
-      toast(estatus==='aprobado'?"✅ Documento aprobado":"❌ Documento rechazado");
-    }catch(e){ toast("⚠ "+((e&&e.message)||e)); }
+    // Misma función única que la lista de la ficha (estatusDocCaptacion).
+    if(!docKey) return;
+    await estatusDocCaptacion(editingCaptacion, { url: docKey }, estatus);
   };
   // Cross-Check (Option Engine): dado el terreno en captación, pide a api-matching el Top 3 de
   // CLIENTES compatibles (modo lote→clientes). Requiere redeploy de la Edge Function con ese modo.
@@ -20364,6 +20389,10 @@ Respuesta: [respuesta exacta, conversacional]
     if(!c.id){ toast("⚠ Guarda la captación antes de aprobar"); return; }
     const chk = listoParaPublicar(c);
     if(!chk.ok){ toast("⚠ Falta para publicar: "+chk.faltan.join(" · ")); return; }
+    // Misma regla única que 🚀 Publicar y 📦 Pasar a inventario (Landing · faltantesPublicar): documentos aceptados, etc.
+    let falt=null; try{ const o=await mpLandingPost("captacion-publicar",{capId:c.id,accion:"estado"}); falt=Array.isArray(o&&o.faltan)?o.faltan:null; }catch(e){ falt=null; }
+    if(falt==null){ toast("⚠ No pude revisar los documentos (¿conexión o sesión?). No se aprobó; intenta de nuevo."); return; }
+    if(falt.length){ toast("🔒 No se puede aprobar. Falta: "+falt.join(" · ")); return; }
     if(!window.confirm("¿Aprobar «"+(c.propietario||c.zona||c.id)+"» para el catálogo de macrolotes?\n\nLa Landing la publicará (MacroPro no escribe el inventario).")) return;
     let uemail=null; try{ const u=window.sb&&await window.sb.auth.getUser(); uemail=(u&&u.data&&u.data.user&&u.data.user.email)||null; }catch(e){}
     upsertCaptacion({ ...c, aprobadaPublicar:true, aprobadaAt:new Date().toISOString(), aprobadaPor:uemail });
@@ -20441,6 +20470,31 @@ Respuesta: [respuesta exacta, conversacional]
     try{ await window.sb.from("captaciones").update({documentos_urls:next, updated_at:new Date().toISOString()}).eq("id",c.id); }catch(e){}
     return _aplicarDocsLocal(c.id,next);
   };
+  // ✓ Aceptar / ✕ Rechazar un documento (Dirección 28-dic-2026). Función ÚNICA para la lista de la ficha,
+  // "Otros archivos" y el Expediente Legal. El estatus vive DENTRO del documento (documentos_urls[].estatus)
+  // y es el que revisa la regla de la Landing (faltantesPublicar) para 🚀 Publicar y 📦 Pasar a inventario.
+  const estatusDocCaptacion=async(c,d,estatus)=>{
+    const llave=(d&&(d.url||d.path))||"";
+    if(!c||!c.id||!llave){ toast("⚠ Guarda la ficha primero"); return false; }
+    if(!window.sb){ toast("⚠ Sin conexión a Supabase"); return false; }
+    try{ const { data, error } = await window.sb.rpc('captacion_doc_estatus', { p_cap: c.id, p_llave: llave, p_estatus: estatus }); if(error) throw error;
+      if(Array.isArray(data)) _aplicarDocsLocal(c.id,data);
+      setLegalDocs(prev=>prev.map(x=>x.id===llave?{...x, estatus}:x));
+      try{ window.dispatchEvent(new CustomEvent("mp-cap-docs",{detail:{capId:c.id}})); }catch(_){}
+      toast(estatus==='aprobado'?"✅ Documento aceptado":"❌ Documento rechazado");
+      return true;
+    }catch(e){ toast("⚠ "+((e&&e.message)||e)); return false; }
+  };
+  const docEstatusCap=(d)=>{ const e=String((d&&d.estatus)||"").toLowerCase(); return /aprobad/.test(e)?"aprobado":(/rechaz/.test(e)?"rechazado":"pendiente"); };
+  // Chip + botones de un documento (mismo aspecto en la lista de la ficha y en "Otros archivos").
+  const docEstatusUI=(c,d)=>{ const e=docEstatusCap(d);
+    const chip=e==="aprobado"?["✓ Aceptado","#15803d","#dcfce7"]:(e==="rechazado"?["✕ Rechazado","#b91c1c","#fee2e2"]:["⏳ Por aceptar","#b45309","#fef3c7"]);
+    const bt=(bg,fg,brd)=>({padding:"3px 8px",borderRadius:6,border:brd?("1px solid "+brd):"none",background:bg,color:fg,fontSize:10.5,fontWeight:800,cursor:"pointer",fontFamily:"'DM Sans',sans-serif",whiteSpace:"nowrap"});
+    return (<span data-doc-estatus={e} style={{display:"inline-flex",alignItems:"center",gap:5,flexShrink:0}}>
+      <span style={{fontSize:9.5,fontWeight:900,textTransform:"uppercase",letterSpacing:.3,color:chip[1],background:chip[2],borderRadius:5,padding:"2px 6px",whiteSpace:"nowrap"}}>{chip[0]}</span>
+      {e!=="aprobado"&&<button data-doc-aceptar onClick={()=>estatusDocCaptacion(c,d,"aprobado")} style={bt("#16a34a","#fff")}>✓ Aceptar</button>}
+      {e==="pendiente"&&<button data-doc-rechazar onClick={()=>estatusDocCaptacion(c,d,"rechazado")} style={bt("#fff","#dc2626","#dc2626")}>✕ Rechazar</button>}
+    </span>); };
   // Abre un documento: público por su URL; privado con URL firmada (10 min).
   const abrirDocCaptacion=async(d)=>{
     if(!d) return;
@@ -26612,7 +26666,7 @@ Respuesta: [respuesta exacta, conversacional]
                               {items.map((d,i)=>{ const gi=(f.documentosUrls||[]).indexOf(d); return (
                                 <div key={i} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"5px 9px",borderRadius:7,border:"1px solid "+B.grey1,background:B.offW}}>
                                   <a onClick={()=>abrirDocCaptacion(d)} style={{cursor:"pointer",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",textDecoration:"none",color:B.navy,fontSize:11,fontWeight:700}}>📄 {d.nombre||"archivo"}{d.subido_por==="cliente"?<span style={{marginLeft:6,fontSize:9,fontWeight:800,color:"#7c3aed",background:"#f3e8ff",borderRadius:5,padding:"1px 5px"}}>del propietario</span>:null} <span style={{color:"#1d4ed8",fontWeight:800}}>· Abrir ↗</span></a>
-                                  <button onClick={()=>quitarDocCaptacion(f,gi)} title="Quitar" style={{border:"none",background:"transparent",color:"#dc2626",cursor:"pointer",fontSize:12,fontWeight:800,flexShrink:0}}>✕</button>
+                                  <span style={{display:"inline-flex",alignItems:"center",gap:6,flexShrink:0}}>{docEstatusUI(f,d)}<button onClick={()=>quitarDocCaptacion(f,gi)} title="Quitar" style={{border:"none",background:"transparent",color:"#dc2626",cursor:"pointer",fontSize:12,fontWeight:800,flexShrink:0}}>✕</button></span>
                                 </div>
                               ); })}
                             </div>
@@ -26625,6 +26679,8 @@ Respuesta: [respuesta exacta, conversacional]
                         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:"9px 12px",background:est.listo?"#ecfdf5":"#fff7ed",borderBottom:"1px solid "+B.grey1}}>
                           <span style={{fontSize:12,fontWeight:800,color:est.listo?"#0f6b3f":"#b45309"}}>{capDocsTxt(est)}</span>
                           {!est.listo&&<span style={{fontSize:10,fontWeight:700,color:"#b45309"}}>Falta: {est.faltan.join(" · ")}</span>}
+                          {(()=>{ const vig=(Array.isArray(f.documentosUrls)?f.documentosUrls:[]).filter(d=>d&&docEstatusCap(d)!=="rechazado"); const pend=vig.filter(d=>docEstatusCap(d)==="pendiente").length; return vig.length>0&&(
+                            <span data-docs-por-aceptar={pend} style={{fontSize:10.5,fontWeight:800,color:pend?"#b45309":"#15803d"}}>{pend?("⏳ Por aceptar: "+pend+" de "+vig.length):("✓ Documentos aceptados ("+vig.length+")")}</span>); })()}
                         </div>
                         <div style={{padding:"9px 12px",display:"flex",flexDirection:"column",gap:9}}>
                           {tituloBloque("viab","1 · Para la viabilidad (se piden con la cotización)",est.viab,false)}
@@ -26657,7 +26713,7 @@ Respuesta: [respuesta exacta, conversacional]
                               {otros.map(({d,i})=>(
                                 <div key={i} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"5px 9px",borderRadius:7,border:"1px solid "+B.grey1,background:B.offW}}>
                                   <a onClick={()=>abrirDocCaptacion(d)} style={{cursor:"pointer",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",textDecoration:"none",color:B.navy,fontSize:11,fontWeight:700}}>📄 {d.tipo?<b style={{color:"#0f6b3f"}}>{d.tipo}: </b>:null}{d.nombre||"archivo"} <span style={{color:"#1d4ed8",fontWeight:800}}>↗</span></a>
-                                  <button onClick={()=>quitarDocCaptacion(f,i)} title="Quitar" style={{border:"none",background:"transparent",color:"#dc2626",cursor:"pointer",fontSize:12,fontWeight:800,flexShrink:0}}>✕</button>
+                                  <span style={{display:"inline-flex",alignItems:"center",gap:6,flexShrink:0}}>{docEstatusUI(f,d)}<button onClick={()=>quitarDocCaptacion(f,i)} title="Quitar" style={{border:"none",background:"transparent",color:"#dc2626",cursor:"pointer",fontSize:12,fontWeight:800,flexShrink:0}}>✕</button></span>
                                 </div>
                               ))}
                             </div>
@@ -26688,7 +26744,7 @@ Respuesta: [respuesta exacta, conversacional]
                     {!esNueva && <button onClick={()=>{ if(window.confirm("¿Eliminar este terreno de captación?")){ removeCaptacion(f.id); setShowCaptacionModal(false);} }} style={{padding:"10px 16px",borderRadius:8,border:"1px solid #fecaca",background:"#fef2f2",color:"#dc2626",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"'DM Sans',sans-serif"}}>🗑 Eliminar</button>}
                     <button onClick={()=>generarDictamenCaptacionPDF(f)} title="Imprime la AUTORIZACIÓN (🟢) o NEGACIÓN (🔴) según la viabilidad" style={{padding:"10px 16px",borderRadius:8,border:"1px solid "+B.navy,background:"#eef4fb",color:B.navy,fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"'DM Sans',sans-serif"}}>🖨️ Autorización / Negación</button>
                     <button onClick={()=>setCruceCaptacion(f)} style={{padding:"10px 16px",borderRadius:8,border:"1px solid "+B.gold,background:"#fffaf0",color:B.navy,fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"'DM Sans',sans-serif"}}>⚡ Cruzar con clientes</button>
-                    {!f.loteInventarioId && <button onClick={()=>{ if(!(f.propietario||f.zona)){ toast("⚠ Pon al menos propietario o zona"); return; } pasarCaptacionAInventario(f); setShowCaptacionModal(false); }} style={{padding:"10px 16px",borderRadius:8,border:"none",background:B.navy,color:B.gold,fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"'DM Sans',sans-serif"}}>📦 Pasar a inventario</button>}
+                    {!f.loteInventarioId && <button onClick={()=>{ if(!(f.propietario||f.zona)){ toast("⚠ Pon al menos propietario o zona"); return; } pasarCaptacionAInventario(f).then(ok=>{ if(ok) setShowCaptacionModal(false); }); }} style={{padding:"10px 16px",borderRadius:8,border:"none",background:B.navy,color:B.gold,fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"'DM Sans',sans-serif"}}>📦 Pasar a inventario</button>}
                   </div>
                   <div style={{display:"flex",gap:8}}>
                     <button onClick={()=>setShowCaptacionModal(false)} style={{padding:"10px 18px",borderRadius:8,border:"1px solid "+B.grey1,background:"#fff",color:B.grey4,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"'DM Sans',sans-serif"}}>Cancelar</button>
