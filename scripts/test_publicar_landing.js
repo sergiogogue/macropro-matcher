@@ -22,7 +22,7 @@ const CAP_ID = 'capta-prueba-0001';
 const DOC = (tipo, n) => ({ tipo, nombre: tipo, estatus: 'aprobado', url: 'https://ejemplo.test/' + n });
 const fixtures = {
   captaciones: [{ id: CAP_ID, pipeline: 'Nueva opción', propietario: 'Propietario Prueba', contacto: 'Propietario Prueba', ciudad: 'Pueblo Ejemplo', zona: 'Lomas Prueba',
-    superficie: 10000, precio_m2: 5000, comision: '5%', asesor_responsable_gg: 'Asesor Prueba', fecha_creacion: '2026-12-01T10:00:00Z', eliminado: false,
+    superficie: 10000, precio_m2: 5000, comision: '5%', asesor_responsable_gg: 'Asesor Prueba', fecha_creacion: '2026-12-01T10:00:00Z', eliminado: false, liga_token: 'tok-prueba',
     documentos_urls: [DOC('Certificado de Uso de Suelo', 'c.pdf'), DOC('Plano', 'p.pdf'), DOC('Fotos del terreno', 'f1.jpg'), DOC('Fotos del terreno', 'f2.jpg'), DOC('Ubicación (KMZ)', 'u.kmz')] }],
 };
 const PROP = {
@@ -115,6 +115,11 @@ async function abrirCaptacion(a) {
   check(!!blk, 'el bloque 🚀 aparece en el modal de la captación');
   check(blk && blk.getAttribute('data-publicar-estado') === 'bloqueado' && /🔒 Subir a Inventario y Publicar en Landing/.test(blk.textContent) && /Falta: Precio/.test(blk.textContent), 'sale 🔒 bloqueado con "Falta: Precio"');
   check(/📦 Pasar a inventario/.test(a.text()) && /⚡ Cruzar con clientes/.test(a.text()), 'los botones de siempre siguen ahí');
+  { const ped = a.w.document.querySelector('[data-ficha-pedir] [data-share-destacado]'); const et = ped && ped.firstElementChild;
+    check(!!ped && /1\.5px solid/.test(ped.getAttribute('style') || '') && /Pedir al propietario los documentos/i.test(ped.textContent), '"Pedir al propietario los documentos…" va en un RECUADRO');
+    check(!!et && et.style.fontSize === '14px', 'su letrero es grande (14px, antes 11px)');
+    check(!!ped && ped.querySelectorAll('button[aria-label]').length === 3, 'conserva sus 3 botones (WhatsApp · Copiar liga · Correo)');
+    check(a.w.document.querySelectorAll('[data-share-destacado]').length === 1, 'solo ese bloque cambia (los demás compartir siguen igual)'); }
   check(a.errs.length === 0, 'sin errores' + (a.errs.length ? ': ' + a.errs.slice(0, 2).join(' | ') : ''));
 
   console.log('▶ Sin permiso (no es Dirección)');
