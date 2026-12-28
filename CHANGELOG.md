@@ -5,6 +5,19 @@
 > desde una sola fuente. **No se cambió el número** para no arriesgar; pendiente
 > de decisión.
 
+## 2026-12-28 (3) · La Liga Mágica del expediente ya no vence (macropro-v187)
+- La liga /expediente/<token> no vence mientras la captación exista (SQL en la Landing:
+  `liga_expediente_sin_vencimiento_2026-12-28.sql`). Antes vencía a los 15 días y las 35 estaban vencidas.
+- "♻ Regenerar Liga": textos sin "15 días"; avisa que la liga actual no vence y que regenerar solo es para una liga mal enviada.
+
+## 2026-12-28 (2) · Liga de EasyBroker como requisito en la ficha de captación (macropro-v186)
+- Ficha → lista de documentos: "⬜/✅ 🏷 Liga de EasyBroker · requisito para publicar", con campo y Guardar
+  (componente `CapEasyBrokerReq`; se guarda APARTE en `captaciones.liga_easybroker`, nunca en el upsert general).
+  Solo acepta ligas https de easybroker.com. La exige la regla única de la Landing (🚀, 📦, "Aprobar y publicar") y al
+  publicar aparece en la ficha técnica del terreno como "Ver en EasyBroker".
+- Expediente Legal: mismas palabras que la lista (✓ Aceptar / ✕ Rechazar · ⏳ Por aceptar).
+- Prueba: `scripts/test_publicar_landing.js` 55/55. Requiere el SQL `captacion_liga_easybroker_2026-12-28.sql` (Landing).
+
 ## 2026-12-28 · Captación: nombre al publicar, aceptar documentos y candado de inventario (macropro-v185)
 - 🚀 Subir a Inventario y Publicar: al tocarlo PREGUNTA "¿Con qué nombre se publica este terreno?" (obligatorio). La revisión
   lo trae como pregunta destacada; "Publicar" no se habilita sin nombre y dice «como …». El recuadro verde muestra el registro:
